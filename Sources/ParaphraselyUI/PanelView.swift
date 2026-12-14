@@ -11,6 +11,11 @@ public struct PanelView: View {
     public static let width: CGFloat = 460
     static let padding: CGFloat = 14
     static let maxResultHeight: CGFloat = 260
+    /// An upper bound on the panel's height in any state shown next to a selection: the result at
+    /// `maxResultHeight` with the footer and the longest warning (456 measured, plus a margin).
+    /// Placement picks the side of the selection for this height; `PanelHeightTests` keeps it
+    /// an upper bound.
+    static let tallestHeight: CGFloat = 480
     private static let resultInset: CGFloat = 10
 
     let model: PanelModel

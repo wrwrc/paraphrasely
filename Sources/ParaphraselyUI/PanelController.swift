@@ -3,6 +3,25 @@ import Observation
 import ParaphraselyCore
 import SwiftUI
 
+/// What the controller asks of the screen and the window server, so a test can answer with made-up
+/// rectangles and never order the panel onto the screen.
+struct PanelEnvironment {
+    /// The visible frames of all screens.
+    var screens: @MainActor () -> [CGRect]
+    var mouseLocation: @MainActor () -> CGPoint
+    var present: @MainActor (NSWindow) -> Void
+    var dismiss: @MainActor (NSWindow) -> Void
+
+    static let live = PanelEnvironment(
+        screens: { NSScreen.screens.map(\.visibleFrame) },
+        mouseLocation: { NSEvent.mouseLocation },
+        present: {
+            $0.orderFrontRegardless()
+            $0.makeKey()
+        },
+        dismiss: { $0.orderOut(nil) })
+}
+
 /// Owns the panel window and shows it where the model asks; the live `PanelPresenting`.
 @MainActor
 public final class PanelController: PanelPresenting {
@@ -11,12 +30,17 @@ public final class PanelController: PanelPresenting {
     static let focusSettleDelay: Duration = .milliseconds(80)
 
     private let windows: AppWindows
+    private let environment: PanelEnvironment
+    private var isShown = false
+    /// Where the panel is and which way it grows; set by `showPanel`, cleared by `hidePanel`.
+    private var layout: PanelLayout?
     private var panel: PanelWindow?
     private var hosting: NSHostingView<PanelView>?
     private var model: PanelModel?
 
-    init(windows: AppWindows) {
+    init(windows: AppWindows, environment: PanelEnvironment = .live) {
         self.windows = windows
+        self.environment = environment
     }
 
     /// Connects the model whose state the panel shows. Call once, before the first show.
@@ -25,10 +49,19 @@ public final class PanelController: PanelPresenting {
         let hosting = NSHostingView(rootView: PanelView(model: model))
         let panel = PanelWindow(model: model)
         panel.contentView = hosting
+        panel.frameFilter = { [weak self] proposed, current in
+            self?.filter(proposed: proposed, current: current) ?? proposed
+        }
         self.hosting = hosting
         self.panel = panel
         observeState()
     }
+
+    /// The panel's current frame, for tests.
+    var panelFrame: CGRect? { panel?.frame }
+
+    /// The panel window, for tests that resize it the way AppKit does.
+    var panelWindow: NSWindow? { panel }
 
     // MARK: PanelPresenting
 
@@ -37,18 +70,21 @@ public final class PanelController: PanelPresenting {
     public func showPanel(near anchor: CGRect?) {
         guard let panel, let hosting else { return }
         let size = fittingSize(of: hosting)
-        let frame = PanelPlacement.frame(
-            size: size, anchor: anchor, mouse: NSEvent.mouseLocation,
-            screens: NSScreen.screens.map(\.visibleFrame))
-        panel.setFrame(frame, display: false)
-        panel.orderFrontRegardless()
-        panel.makeKey()
+        let layout = PanelLayout(
+            size: size, tallest: PanelView.tallestHeight, anchor: anchor,
+            mouse: environment.mouseLocation(), screens: environment.screens())
+        self.layout = layout
+        panel.setFrame(layout.frame, display: false)
+        isShown = true
+        environment.present(panel)
         panel.invalidateShadow()
         focusComposeEditorIfNeeded()
     }
 
     public func hidePanel() {
-        panel?.orderOut(nil)
+        isShown = false
+        layout = nil
+        if let panel { environment.dismiss(panel) }
     }
 
     /// With a non-activating panel the source app never stopped being active; this returns once
@@ -84,23 +120,40 @@ public final class PanelController: PanelPresenting {
         }
     }
 
-    /// Resizes to the content, keeping the top-left corner fixed and the panel on screen.
+    /// Brings the panel to the frame its layout gives for the content's size, whatever resized
+    /// the window first: it grows away from the anchor (or downward from its top-left corner
+    /// when there is none or it was dragged) and stays inside the visible frame, also when the
+    /// window already has the right size.
     private func stateChanged() {
-        guard let panel, let hosting, panel.isVisible else { return }
-        let size = fittingSize(of: hosting)
-        let old = panel.frame
-        guard abs(size.height - old.height) > 0.5 || abs(size.width - old.width) > 0.5 else {
-            return
-        }
-        var frame = CGRect(
-            x: old.minX, y: old.maxY - size.height, width: size.width, height: size.height)
-        let visible = (panel.screen ?? NSScreen.main)?.visibleFrame
-        if let visible {
-            frame.origin.x = max(visible.minX, min(frame.minX, visible.maxX - frame.width))
-            frame.origin.y = max(visible.minY, min(frame.minY, visible.maxY - frame.height))
-        }
-        panel.setFrame(frame, display: true)
+        guard let panel, let hosting, isShown, var layout else { return }
+        let target = layout.resize(
+            to: fittingSize(of: hosting), current: panel.frame, screens: environment.screens())
+        self.layout = layout
+        guard !Self.sameFrame(target, panel.frame) else { return }
+        panel.setFrame(target, display: true)
         panel.invalidateShadow()
+    }
+
+    /// Every size change of the window passes through here, whoever makes it (the hosting view
+    /// resizing its window as the content grows, or the controller itself).
+    private func filter(proposed: CGRect, current: CGRect) -> CGRect {
+        guard isShown, var layout else { return proposed }
+        // The controller's own placement, or a move (a drag, which `resize` detects later).
+        if Self.sameFrame(proposed, layout.frame) || Self.sameSize(proposed, current) {
+            return proposed
+        }
+        let frame = layout.resize(
+            to: proposed.size, current: current, screens: environment.screens())
+        self.layout = layout
+        return frame
+    }
+
+    private static func sameSize(_ a: CGRect, _ b: CGRect) -> Bool {
+        abs(a.width - b.width) <= 0.5 && abs(a.height - b.height) <= 0.5
+    }
+
+    private static func sameFrame(_ a: CGRect, _ b: CGRect) -> Bool {
+        sameSize(a, b) && abs(a.minX - b.minX) <= 0.5 && abs(a.minY - b.minY) <= 0.5
     }
 
     // MARK: Focus

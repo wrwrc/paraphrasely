@@ -55,7 +55,7 @@ If that command lists 0 valid identities, or signing fails with `unable to build
 The app lives in the menu bar and has no Dock icon. The menu has Paraphrase Selection (with the shortcut shown), a line with the connection state (the model's name, or that the server can't be reached), Settings…, and Quit.
 
 1. Select text in any app and press the global shortcut. The default is ⌃⌥P.
-2. A floating panel appears beside the selection and streams a paraphrase. The panel does not take focus from the app you are in, and it can be dragged.
+2. A floating panel appears beside the selection and streams a paraphrase. The panel does not take focus from the app you are in, and it can be dragged. It opens below the selection when the panel at its full height (about 480 points) fits there, otherwise above, and when neither side has room, on the side with more; it grows away from the selection as the rewrite streams in. It stays clear of the Dock and the menu bar, and a panel you drag stays where you put it.
 3. Choose a mode with the chips: Rephrase, Formal, Casual, Shorter, Longer, Fix grammar, Translate. Choosing another mode restarts the paraphrase.
 4. Use the result:
    - Replace (Return) puts the result in place of the selection.
@@ -136,7 +136,7 @@ The rules are in `.swift-format` at the repository root: the tool's defaults wit
 - Ad hoc signing invalidates the Accessibility grant on every rebuild (see above).
 - Secure Keyboard Entry, when turned on anywhere (for example by Terminal or a password manager), blocks the ⌘C and ⌘V fallback. Apps that need the fallback can't be used while it is on, and the app says so.
 - Apps that don't expose their selection through Accessibility (some Electron apps, some terminals, web content in some browsers) use the clipboard path. It is slower, up to half a second, and Replace pastes.
-- The panel may open at the mouse when the app doesn't report where the selection is.
+- The panel may open at the mouse when the app doesn't report where the selection is, and it still stays inside the screen, clear of the Dock.
 - There is no custom icon. The menu bar uses an SF Symbol.
 - There is no launch at login. Add the app yourself in System Settings > General > Login Items.
 - There is one shortcut.

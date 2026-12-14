@@ -25,6 +25,21 @@ final class PanelWindow: NSPanel {
         animationBehavior = .none
     }
 
+    /// Sees every frame change that goes through `setFrame` and may replace it. The hosting view
+    /// resizes its window through `setContentSize`, which ends up in `setFrame(_:display:)`.
+    var frameFilter: (@MainActor (_ proposed: NSRect, _ current: NSRect) -> NSRect)?
+
+    override func setFrame(_ frameRect: NSRect, display flag: Bool) {
+        super.setFrame(frameFilter?(frameRect, frame) ?? frameRect, display: flag)
+    }
+
+    override func setFrame(
+        _ frameRect: NSRect, display displayFlag: Bool, animate animateFlag: Bool
+    ) {
+        super.setFrame(
+            frameFilter?(frameRect, frame) ?? frameRect, display: displayFlag, animate: animateFlag)
+    }
+
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
 
