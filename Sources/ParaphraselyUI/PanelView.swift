@@ -123,7 +123,8 @@ public struct PanelView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
             RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(Color(nsColor: .textBackgroundColor).opacity(0.6)))
+                .fill(Color(nsColor: .textBackgroundColor).opacity(0.6))
+        )
         .overlay(
             RoundedRectangle(cornerRadius: 8, style: .continuous)
                 .strokeBorder(Color(nsColor: .separatorColor).opacity(0.6), lineWidth: 0.5))
@@ -251,7 +252,8 @@ private struct ModeChip: View {
                 .padding(.horizontal, 7)
                 .padding(.vertical, 4)
                 .background(
-                    Capsule().fill(isSelected ? Color.accentColor : Color.primary.opacity(0.07)))
+                    Capsule().fill(isSelected ? Color.accentColor : Color.primary.opacity(0.07))
+                )
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -271,7 +273,8 @@ private struct ComposeEditor: View {
             .frame(height: 90)
             .background(
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(Color(nsColor: .textBackgroundColor)))
+                    .fill(Color(nsColor: .textBackgroundColor))
+            )
             .overlay(
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
                     .strokeBorder(Color(nsColor: .separatorColor), lineWidth: 1)

@@ -1,4 +1,5 @@
 import Foundation
+
 @testable import ParaphraseKit
 
 /// What a stubbed host answers, and what it saw. One per test, keyed by a unique host name, so
@@ -45,7 +46,10 @@ final class StubState: @unchecked Sendable {
 
     func sse(_ text: String, splitting size: Int? = nil) {
         let data = Data(text.utf8)
-        guard let size else { chunks = [data]; return }
+        guard let size else {
+            chunks = [data]
+            return
+        }
         chunks = stride(from: 0, to: data.count, by: size).map {
             data.subdata(in: $0..<min($0 + size, data.count))
         }

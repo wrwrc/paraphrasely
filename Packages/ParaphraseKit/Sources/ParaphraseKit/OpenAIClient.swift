@@ -6,11 +6,6 @@ struct OpenAIClient: Sendable {
     let baseURL: URL
     let session: URLSession
 
-    init(baseURL: URL, session: URLSession) {
-        self.baseURL = baseURL
-        self.session = session
-    }
-
     // MARK: URLs
 
     /// `baseURL` plus `/v1/<path>`, whether or not `baseURL` ends in `/` or already in `/v1`.
@@ -48,7 +43,7 @@ struct OpenAIClient: Sendable {
 
     static func parseModels(_ data: Data) throws(ParaphraseError) -> [ServerModel] {
         guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let list = root["data"] as? [[String: Any]]
+            let list = root["data"] as? [[String: Any]]
         else {
             throw .requestFailed(status: nil, message: "The server's model list was unreadable.")
         }
@@ -191,7 +186,7 @@ struct OpenAIClient: Sendable {
         let text = payload.trimmingCharacters(in: .whitespacesAndNewlines)
         if text == "[DONE]" { return true }
         guard let data = text.data(using: .utf8),
-              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+            let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
         else { return false }
         if let error = object["error"] {
             throw ParaphraseError.requestFailed(status: nil, message: errorMessage(error) ?? text)
@@ -199,7 +194,7 @@ struct OpenAIClient: Sendable {
         guard let choices = object["choices"] as? [[String: Any]] else { return false }
         if let reason = choices.first?["finish_reason"] as? String { finishReason = reason }
         guard let delta = choices.first?["delta"] as? [String: Any],
-              let content = delta["content"] as? String, !content.isEmpty
+            let content = delta["content"] as? String, !content.isEmpty
         else { return false }
         continuation.yield(content)
         return false
@@ -216,7 +211,7 @@ struct OpenAIClient: Sendable {
             case .cancelled:
                 return .cancelled
             case .cannotConnectToHost, .cannotFindHost, .dnsLookupFailed, .timedOut,
-                 .notConnectedToInternet, .networkConnectionLost:
+                .notConnectedToInternet, .networkConnectionLost:
                 return .serverUnreachable(baseURL: baseURL)
             default:
                 return .requestFailed(status: nil, message: error.localizedDescription)
@@ -231,8 +226,9 @@ struct OpenAIClient: Sendable {
         if status == 404, let model {
             let lower = message.lowercased()
             if lower.contains("model"),
-               ["not exist", "not found", "unknown", "no such", "not available"]
-                   .contains(where: lower.contains) {
+                ["not exist", "not found", "unknown", "no such", "not available"]
+                    .contains(where: lower.contains)
+            {
                 return .modelNotOffered(requested: model, offered: [])
             }
         }

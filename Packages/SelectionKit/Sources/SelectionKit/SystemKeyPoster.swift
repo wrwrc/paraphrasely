@@ -18,9 +18,9 @@ public final class SystemKeyPoster: KeyEventPoster {
         }
         // A private source so modifiers the user is holding (the hotkey's ⌃⌥) do not leak in.
         guard let source = CGEventSource(stateID: .privateState),
-              let down = CGEvent(
+            let down = CGEvent(
                 keyboardEventSource: source, virtualKey: CGKeyCode(keyCode), keyDown: true),
-              let up = CGEvent(
+            let up = CGEvent(
                 keyboardEventSource: source, virtualKey: CGKeyCode(keyCode), keyDown: false)
         else { return false }
         down.flags = .maskCommand

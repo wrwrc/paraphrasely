@@ -29,8 +29,9 @@ func status() {
         print("accessibility: trusted")
     } else {
         print("accessibility: not trusted")
-        print("Add this binary, or the terminal running it, in System Settings > "
-            + "Privacy & Security > Accessibility.")
+        print(
+            "Add this binary, or the terminal running it, in System Settings > "
+                + "Privacy & Security > Accessibility.")
     }
 }
 

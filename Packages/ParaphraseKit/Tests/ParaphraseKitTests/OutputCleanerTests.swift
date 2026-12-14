@@ -1,4 +1,5 @@
 import Testing
+
 @testable import ParaphraseKit
 
 private func prepared(_ text: String) -> PreparedInput {
@@ -27,7 +28,8 @@ private func expectClean(
     sourceLocation: SourceLocation = #_sourceLocation
 ) {
     let input = prepared(text)
-    #expect(StreamingOutputCleaner.clean(output, input: input) == expected,
+    #expect(
+        StreamingOutputCleaner.clean(output, input: input) == expected,
         sourceLocation: sourceLocation)
     #expect(streamed(output, size: 1, input: input) == expected, sourceLocation: sourceLocation)
     #expect(streamed(output, size: 3, input: input) == expected, sourceLocation: sourceLocation)
@@ -68,7 +70,8 @@ private func expectClean(
 }
 
 @Test func preambleIsKeptWhenInputHasAColonLine() {
-    expectClean("Here is the plan:\nStep one.", input: "Here is the plan:\nStep 1.",
+    expectClean(
+        "Here is the plan:\nStep one.", input: "Here is the plan:\nStep 1.",
         "Here is the plan:\nStep one.")
 }
 
@@ -106,7 +109,8 @@ private func expectClean(
 }
 
 @Test func paragraphBreaksSurvive() {
-    expectClean("First paragraph.\n\nSecond paragraph.", input: "One.\n\nTwo.",
+    expectClean(
+        "First paragraph.\n\nSecond paragraph.", input: "One.\n\nTwo.",
         "First paragraph.\n\nSecond paragraph.")
 }
 
@@ -154,14 +158,17 @@ private func shownBeforeFinish(_ output: String) -> String {
 }
 
 @Test func thinkBlocksAreKeptWhenTheInputHasThem() {
-    expectClean("Use <think>x y</think> tags.", input: "Use <think> tags.",
+    expectClean(
+        "Use <think>x y</think> tags.", input: "Use <think> tags.",
         "Use <think>x y</think> tags.")
     expectClean("Use <think>x y</think> tags.", input: "Use tags.", "Use  tags.")
 }
 
 @Test func tagFamiliesAreIndependent() {
-    expectClean("<think>hmm</think>The <text> element.", input: "The <text> element.",
+    expectClean(
+        "<think>hmm</think>The <text> element.", input: "The <text> element.",
         "The <text> element.")
-    expectClean("<think>hmm</think>Use <think> tags<text>.", input: "Use <think> tags.",
+    expectClean(
+        "<think>hmm</think>Use <think> tags<text>.", input: "Use <think> tags.",
         "<think>hmm</think>Use <think> tags.")
 }

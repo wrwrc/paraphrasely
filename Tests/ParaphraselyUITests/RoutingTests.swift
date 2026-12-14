@@ -75,8 +75,9 @@ struct MenuShortcutTests {
         let shortcut = MenuShortcut(hotkey: .defaultHotkey)
         #expect(shortcut == MenuShortcut(keyEquivalent: "p", modifiers: [.control, .option]))
         let digit = Hotkey(keyCode: 0x12, modifiers: [.command, .shift])
-        #expect(MenuShortcut(hotkey: digit)
-            == MenuShortcut(keyEquivalent: "1", modifiers: [.command, .shift]))
+        #expect(
+            MenuShortcut(hotkey: digit)
+                == MenuShortcut(keyEquivalent: "1", modifiers: [.command, .shift]))
     }
 
     @Test func punctuationMaps() {

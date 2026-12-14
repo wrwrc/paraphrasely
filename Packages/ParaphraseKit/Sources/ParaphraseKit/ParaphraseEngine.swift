@@ -206,7 +206,8 @@ public actor ParaphraseEngine {
             cachedModel = nil
             if offered.isEmpty,
                 let models = try? await OpenAIClient(
-                    baseURL: configuration.baseURL, session: session).listModels()
+                    baseURL: configuration.baseURL, session: session
+                ).listModels()
             {
                 mapped = .modelNotOffered(
                     requested: requested,

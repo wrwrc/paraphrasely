@@ -41,9 +41,11 @@ struct PlacementTests {
     }
 
     @Test func clampsAtTheLeftEdge() {
-        let frame = place(anchor: CGRect(x: -50, y: 600, width: 50, height: 20), screens: [
-            CGRect(x: -100, y: 0, width: 1540, height: 900)
-        ])
+        let frame = place(
+            anchor: CGRect(x: -50, y: 600, width: 50, height: 20),
+            screens: [
+                CGRect(x: -100, y: 0, width: 1540, height: 900)
+            ])
         #expect(frame.minX == -50)
         let outside = place(anchor: CGRect(x: -80, y: 600, width: 10, height: 20))
         #expect(outside.minX == 0)

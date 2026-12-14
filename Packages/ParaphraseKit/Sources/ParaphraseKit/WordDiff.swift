@@ -47,7 +47,8 @@ public enum WordDiff {
         while prefix < ai.count, prefix < bi.count, ai[prefix] == bi[prefix] { prefix += 1 }
         var suffix = 0
         while suffix < ai.count - prefix, suffix < bi.count - prefix,
-              ai[ai.count - 1 - suffix] == bi[bi.count - 1 - suffix] { suffix += 1 }
+            ai[ai.count - 1 - suffix] == bi[bi.count - 1 - suffix]
+        { suffix += 1 }
 
         ops.append(contentsOf: repeatElement(.keep, count: prefix))
         let midA = Array(ai[prefix..<(ai.count - suffix)])
@@ -69,7 +70,8 @@ public enum WordDiff {
 
     /// Myers' greedy shortest edit script. Returns nil when the edit distance exceeds `maxD`.
     static func myers(_ a: [Int], _ b: [Int], maxD: Int) -> [Op]? {
-        let n = a.count, m = b.count
+        let n = a.count
+        let m = b.count
         if n == 0 { return Array(repeating: .insert, count: m) }
         if m == 0 { return Array(repeating: .delete, count: n) }
         let limit = min(n + m, maxD)
@@ -86,7 +88,10 @@ public enum WordDiff {
                     x = v[offset + k - 1] + 1
                 }
                 var y = x - k
-                while x < n, y < m, a[x] == b[y] { x += 1; y += 1 }
+                while x < n, y < m, a[x] == b[y] {
+                    x += 1
+                    y += 1
+                }
                 v[offset + k] = x
                 if x >= n, y >= m {
                     trace.append(Array(v[(offset - d)...(offset + d)]))
@@ -99,7 +104,8 @@ public enum WordDiff {
         if found < 0 { return nil }
 
         var ops: [Op] = []
-        var x = n, y = m
+        var x = n
+        var y = m
         var d = found
         while d > 0 {
             let prev = trace[d - 1]  // index k + (d - 1)
@@ -108,13 +114,21 @@ public enum WordDiff {
             let prevK = down ? k + 1 : k - 1
             let prevX = prev[prevK + d - 1]
             let prevY = prevX - prevK
-            while x > prevX, y > prevY { ops.append(.keep); x -= 1; y -= 1 }
+            while x > prevX, y > prevY {
+                ops.append(.keep)
+                x -= 1
+                y -= 1
+            }
             ops.append(down ? .insert : .delete)
             x = prevX
             y = prevY
             d -= 1
         }
-        while x > 0, y > 0 { ops.append(.keep); x -= 1; y -= 1 }
+        while x > 0, y > 0 {
+            ops.append(.keep)
+            x -= 1
+            y -= 1
+        }
         ops.reverse()
         return ops
     }
@@ -128,7 +142,9 @@ public enum WordDiff {
 
     private static func segments(from ops: [Op], a: [String], b: [String]) -> [DiffSegment] {
         var blocks: [Block] = []
-        var same = "", removed = "", inserted = ""
+        var same = ""
+        var removed = ""
+        var inserted = ""
         func flushChange() {
             if !removed.isEmpty || !inserted.isEmpty {
                 blocks.append(.change(removed: removed, inserted: inserted))
@@ -137,15 +153,20 @@ public enum WordDiff {
             }
         }
         func flushSame() {
-            if !same.isEmpty { blocks.append(.same(same)); same = "" }
+            if !same.isEmpty {
+                blocks.append(.same(same))
+                same = ""
+            }
         }
-        var i = 0, j = 0
+        var i = 0
+        var j = 0
         for op in ops {
             switch op {
             case .keep:
                 flushChange()
                 same += a[i]
-                i += 1; j += 1
+                i += 1
+                j += 1
             case .delete:
                 flushSame()
                 removed += a[i]
@@ -170,8 +191,9 @@ public enum WordDiff {
             }
             index += 1
             while index + 1 < blocks.count,
-                  case .same(let gap) = blocks[index], gap.allSatisfy(\.isWhitespace),
-                  case .change(let r2, let i2) = blocks[index + 1] {
+                case .same(let gap) = blocks[index], gap.allSatisfy(\.isWhitespace),
+                case .change(let r2, let i2) = blocks[index + 1]
+            {
                 rem += gap + r2
                 ins += gap + i2
                 index += 2
@@ -245,7 +267,7 @@ public enum WordDiff {
         guard let v = c.unicodeScalars.first?.value else { return false }
         switch v {
         case 0x3040...0x30FF, 0x31F0...0x31FF, 0x3400...0x4DBF, 0x4E00...0x9FFF,
-             0xF900...0xFAFF, 0x20000...0x2FFFF:
+            0xF900...0xFAFF, 0x20000...0x2FFFF:
             return true
         default:
             return false

@@ -141,8 +141,11 @@ public enum ParaphraseError: Error, Sendable, Equatable, LocalizedError {
             "The server offers no chat model"
                 + (offered.isEmpty ? "." : " (it lists: \(offered.joined(separator: ", "))).")
         case .requestFailed(let status, let message):
-            if let status { "The server refused the request (HTTP \(status)): \(message)" }
-            else { "The request failed: \(message)" }
+            if let status {
+                "The server refused the request (HTTP \(status)): \(message)"
+            } else {
+                "The request failed: \(message)"
+            }
         case .outputTruncated:
             "The model stopped before finishing, so the result is cut off. "
                 + "Try again with a shorter passage."

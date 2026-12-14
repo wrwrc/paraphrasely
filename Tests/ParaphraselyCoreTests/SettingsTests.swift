@@ -164,8 +164,9 @@ struct SettingsTests {
         h.settingsModel.start()
         await h.settingsModel.waitUntilSettled()
         #expect(h.registrar.hotkey == nil)
-        #expect(h.settingsModel.hotkeyError
-            == "⌃⌥P is already used by another app or by macOS. Choose another.")
+        #expect(
+            h.settingsModel.hotkeyError
+                == "⌃⌥P is already used by another app or by macOS. Choose another.")
         #expect(h.engine.configurations.count == 1)
     }
 
@@ -188,14 +189,16 @@ struct SettingsTests {
         h.registrar.error = .alreadyTaken
         #expect(!h.settingsModel.setHotkey(candidate))
         #expect(h.settings.hotkey == Hotkey.defaultHotkey)
-        #expect(h.settingsModel.hotkeyError
-            == "⌃⌥X is already used by another app or by macOS. Choose another.")
+        #expect(
+            h.settingsModel.hotkeyError
+                == "⌃⌥X is already used by another app or by macOS. Choose another.")
 
         h.registrar.error = .invalid
         #expect(!h.settingsModel.setHotkey(Hotkey(keyCode: 0x07, modifiers: [.shift])))
         #expect(h.settings.hotkey == Hotkey.defaultHotkey)
-        #expect(h.settingsModel.hotkeyError
-            == "Use at least one of ⌃, ⌥ or ⌘, or a function key.")
+        #expect(
+            h.settingsModel.hotkeyError
+                == "Use at least one of ⌃, ⌥ or ⌘, or a function key.")
 
         h.registrar.error = .registrationFailed(-9878)
         #expect(!h.settingsModel.setHotkey(candidate))
@@ -243,12 +246,15 @@ struct SettingsTests {
     @Test func connectionSummariesArePlain() {
         let url = URL(string: "http://127.0.0.1:8000")!
         #expect(Messages.connectionSummary(nil) == "Not checked yet")
-        #expect(Messages.connectionSummary(.unreachable(baseURL: url, reason: "x"))
-            == "Can't reach the server at http://127.0.0.1:8000")
-        #expect(Messages.connectionSummary(.modelNotOffered(requested: "m", offered: []))
-            == "The server doesn't offer m")
-        #expect(Messages.connectionSummary(.noChatModel(offered: []))
-            == "The server offers no chat model")
+        #expect(
+            Messages.connectionSummary(.unreachable(baseURL: url, reason: "x"))
+                == "Can't reach the server at http://127.0.0.1:8000")
+        #expect(
+            Messages.connectionSummary(.modelNotOffered(requested: "m", offered: []))
+                == "The server doesn't offer m")
+        #expect(
+            Messages.connectionSummary(.noChatModel(offered: []))
+                == "The server offers no chat model")
     }
 
     @Test func fixtureShowsGivenStateWithoutChecking() {
@@ -273,8 +279,9 @@ struct SettingsTests {
         h.settingsModel.start()
         await h.settingsModel.waitUntilSettled()
         #expect(!h.settingsModel.isHotkeyRegistered)
-        #expect(h.settingsModel.hotkeyMenuNotice
-            == "⌃⌥P is used by another app. Choose another in Settings.")
+        #expect(
+            h.settingsModel.hotkeyMenuNotice
+                == "⌃⌥P is used by another app. Choose another in Settings.")
 
         let other = Hotkey(keyCode: 0x60, modifiers: [.command, .shift])
         h.registrar.error = .invalid
@@ -300,10 +307,12 @@ struct SettingsTests {
 
     @Test func menuNoticesNameTheShortcutAndTheWay() {
         let key = Hotkey.defaultHotkey
-        #expect(Messages.hotkeyMenuNotice(.invalid, hotkey: key)
-            == "⌃⌥P can't be used as a shortcut. Choose another in Settings.")
-        #expect(Messages.hotkeyMenuNotice(.registrationFailed(-9878), hotkey: key)
-            == "macOS refused ⌃⌥P (error -9878). Choose another in Settings.")
+        #expect(
+            Messages.hotkeyMenuNotice(.invalid, hotkey: key)
+                == "⌃⌥P can't be used as a shortcut. Choose another in Settings.")
+        #expect(
+            Messages.hotkeyMenuNotice(.registrationFailed(-9878), hotkey: key)
+                == "macOS refused ⌃⌥P (error -9878). Choose another in Settings.")
     }
 
     @Test func connectionDetailCarriesTheReason() {

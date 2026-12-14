@@ -142,8 +142,9 @@ struct PanelModelTests {
         #expect(h.presenter.shownAnchors == [makeCapture().bounds, makeCapture().bounds])
         #expect(h.model.state.isVisible)
         #expect(h.model.state.result == "Hi there.")
-        #expect(h.model.state.replaceFailure == "Notes has quit, so the text can't be put back. "
-            + "Copy it instead.")
+        #expect(
+            h.model.state.replaceFailure == "Notes has quit, so the text can't be put back. "
+                + "Copy it instead.")
         #expect(h.model.state.canCopy)
         #expect(!h.model.state.canReplace)
     }
@@ -274,8 +275,10 @@ struct PanelModelTests {
             contains: ["no text"], actions: [.tryAgain]),
         ErrorCase(
             error: .inputTooLong(estimatedTokens: 5000, limit: 2000),
-            contains: ["The text is too long for the model: about 5000 tokens",
-                       "accepts about 2000", "Select a shorter passage."],
+            contains: [
+                "The text is too long for the model: about 5000 tokens",
+                "accepts about 2000", "Select a shorter passage.",
+            ],
             actions: []),
         ErrorCase(
             error: .emptyInput, contains: ["There is no text to paraphrase."], actions: []),

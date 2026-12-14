@@ -1,4 +1,5 @@
 import Testing
+
 @testable import ParaphraseKit
 
 @Test(arguments: ["", " ", "\n\t \n"])

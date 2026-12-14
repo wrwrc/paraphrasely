@@ -36,7 +36,8 @@ func render<V: View>(_ view: V, name: String, backdrop: Backdrop) throws {
         case .window:
             framed = AnyView(view.background(Color(nsColor: .windowBackgroundColor)))
         }
-        let hosting = NSHostingView(rootView: framed.environment(\.colorScheme, scheme)
+        let hosting = NSHostingView(
+            rootView: framed.environment(\.colorScheme, scheme)
                 .environment(\.controlActiveState, .key))
         hosting.appearance = named
         let window = NSWindow(
@@ -73,7 +74,10 @@ func render<V: View>(_ view: V, name: String, backdrop: Backdrop) throws {
     }
 }
 
-enum RenderError: Error { case bitmap(String), png(String) }
+enum RenderError: Error {
+    case bitmap(String)
+    case png(String)
+}
 
 @MainActor
 func run() throws {

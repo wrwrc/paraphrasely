@@ -22,8 +22,11 @@ public final class AppSettings {
     /// The model to ask for; nil means Automatic.
     public var modelName: String? {
         didSet {
-            if let modelName { defaults.set(modelName, forKey: Key.modelName) }
-            else { defaults.removeObject(forKey: Key.modelName) }
+            if let modelName {
+                defaults.set(modelName, forKey: Key.modelName)
+            } else {
+                defaults.removeObject(forKey: Key.modelName)
+            }
         }
     }
 
@@ -47,12 +50,15 @@ public final class AppSettings {
     /// Reads the stored values; anything missing or unreadable falls back to its default.
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        serverAddress = defaults.string(forKey: Key.serverAddress)
+        serverAddress =
+            defaults.string(forKey: Key.serverAddress)
             ?? ServerConfiguration.defaultBaseURL.absoluteString
         modelName = defaults.string(forKey: Key.modelName).flatMap { $0.isEmpty ? nil : $0 }
-        hotkey = defaults.data(forKey: Key.hotkey)
+        hotkey =
+            defaults.data(forKey: Key.hotkey)
             .flatMap { try? JSONDecoder().decode(Hotkey.self, from: $0) } ?? .defaultHotkey
-        defaultMode = defaults.string(forKey: Key.defaultMode)
+        defaultMode =
+            defaults.string(forKey: Key.defaultMode)
             .flatMap(ParaphraseMode.init(rawValue:)) ?? .rephrase
         showChangesByDefault = defaults.bool(forKey: Key.showChangesByDefault)
     }

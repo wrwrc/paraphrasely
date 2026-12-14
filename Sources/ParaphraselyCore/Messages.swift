@@ -22,7 +22,8 @@ enum Messages {
                     + "Check that it is running, or change the address in Settings.",
                 actions: [.tryAgain, .openSettings])
         case .modelNotOffered(let requested, let offered):
-            let list = offered.isEmpty
+            let list =
+                offered.isEmpty
                 ? "It offers no chat model." : "It offers: \(offered.joined(separator: ", "))."
             return PanelIssue(
                 message: "The server doesn't offer the model \"\(requested)\". \(list) "
@@ -35,7 +36,8 @@ enum Messages {
                     + "Load one on the server, or change the address in Settings.",
                 actions: [.tryAgain, .openSettings])
         case .requestFailed(let status, let message):
-            let text = status.map { "The server refused the request (HTTP \($0)): \(message)" }
+            let text =
+                status.map { "The server refused the request (HTTP \($0)): \(message)" }
                 ?? "The request failed: \(message)"
             return PanelIssue(message: text, actions: [.tryAgain])
         case .inputTooLong(let estimated, let limit):
@@ -81,8 +83,10 @@ enum Messages {
                 false
             )
         case .pasteFailed:
-            return ("The text could not be pasted into \(appName ?? "the app"). "
-                + "Try again, or copy it instead.", true)
+            return (
+                "The text could not be pasted into \(appName ?? "the app"). "
+                    + "Try again, or copy it instead.", true
+            )
         }
     }
 

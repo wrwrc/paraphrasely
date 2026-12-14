@@ -54,7 +54,8 @@ public final class SelectionService {
         if let element, accessibility.isSecureTextField(element) { throw .secureField }
 
         if let element,
-           let text = accessibility.selectedText(of: element), !text.isEmpty {
+            let text = accessibility.selectedText(of: element), !text.isEmpty
+        {
             return makeCapture(text: text, source: source, element: element, method: .accessibility)
         }
 
@@ -90,9 +91,10 @@ public final class SelectionService {
         }
 
         if capture.method == .accessibility,
-           let element = capture.element,
-           accessibility.isSelectedTextSettable(element),
-           replaceThroughAccessibility(capture, element: element, text: text) {
+            let element = capture.element,
+            accessibility.isSelectedTextSettable(element),
+            replaceThroughAccessibility(capture, element: element, text: text)
+        {
             return .accessibility
         }
 

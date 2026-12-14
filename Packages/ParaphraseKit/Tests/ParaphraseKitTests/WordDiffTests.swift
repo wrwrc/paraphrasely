@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+
 @testable import ParaphraseKit
 
 private func seg(_ kind: DiffSegment.Kind, _ text: String) -> DiffSegment {
@@ -14,21 +15,23 @@ private func rebuilt(_ segments: [DiffSegment], dropping dropped: DiffSegment.Ki
     let result = WordDiff.diff(
         original: "The quick brown fox jumps over the dog",
         revised: "The quick red fox jumps over the dog")
-    #expect(result == [
-        seg(.unchanged, "The quick "),
-        seg(.removed, "brown"),
-        seg(.inserted, "red"),
-        seg(.unchanged, " fox jumps over the dog"),
-    ])
+    #expect(
+        result == [
+            seg(.unchanged, "The quick "),
+            seg(.removed, "brown"),
+            seg(.inserted, "red"),
+            seg(.unchanged, " fox jumps over the dog"),
+        ])
 }
 
 @Test func punctuationChange() {
     let result = WordDiff.diff(original: "See you friday.", revised: "See you Friday!")
-    #expect(result == [
-        seg(.unchanged, "See you "),
-        seg(.removed, "friday."),
-        seg(.inserted, "Friday!"),
-    ])
+    #expect(
+        result == [
+            seg(.unchanged, "See you "),
+            seg(.removed, "friday."),
+            seg(.inserted, "Friday!"),
+        ])
 }
 
 @Test func whitespaceOnlyGapFoldsIntoChanges() {
@@ -51,17 +54,19 @@ private func rebuilt(_ segments: [DiffSegment], dropping dropped: DiffSegment.Ki
     let original = "我們使用 Swift 開發這個應用程式"
     let revised = "我們使用 Rust 開發這個應用程式"
     let result = WordDiff.diff(original: original, revised: revised)
-    #expect(result == [
-        seg(.unchanged, "我們使用 "),
-        seg(.removed, "Swift"),
-        seg(.inserted, "Rust"),
-        seg(.unchanged, " 開發這個應用程式"),
-    ])
+    #expect(
+        result == [
+            seg(.unchanged, "我們使用 "),
+            seg(.removed, "Swift"),
+            seg(.inserted, "Rust"),
+            seg(.unchanged, " 開發這個應用程式"),
+        ])
 }
 
 @Test func identicalTexts() {
-    #expect(WordDiff.diff(original: "same text.", revised: "same text.")
-        == [seg(.unchanged, "same text.")])
+    #expect(
+        WordDiff.diff(original: "same text.", revised: "same text.")
+            == [seg(.unchanged, "same text.")])
     #expect(WordDiff.diff(original: "", revised: "").isEmpty)
 }
 
@@ -71,9 +76,10 @@ private func rebuilt(_ segments: [DiffSegment], dropping dropped: DiffSegment.Ki
 }
 
 @Test func apostrophesAndHyphensStayInWords() {
-    #expect(WordDiff.tokenize("don't well-known 3.5") == [
-        "don't", " ", "well-known", " ", "3", ".", "5",
-    ])
+    #expect(
+        WordDiff.tokenize("don't well-known 3.5") == [
+            "don't", " ", "well-known", " ", "3", ".", "5",
+        ])
 }
 
 @Test(arguments: [

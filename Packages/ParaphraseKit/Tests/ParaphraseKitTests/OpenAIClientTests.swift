@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+
 @testable import ParaphraseKit
 
 private let messages = [ChatMessage(role: .user, content: "Hi")]
@@ -11,7 +12,8 @@ private func chunk(_ content: String) -> String {
 private func collect(_ client: OpenAIClient, model: String = "m") async throws -> [String] {
     var out: [String] = []
     for try await piece in client.streamChat(
-        model: model, messages: messages, sampling: SamplingOptions(), maxTokens: 100) {
+        model: model, messages: messages, sampling: SamplingOptions(), maxTokens: 100)
+    {
         out.append(piece)
     }
     return out
@@ -30,23 +32,27 @@ private func collectError(_ client: OpenAIClient, model: String = "m") async -> 
 func endpointJoining(base: String) {
     let client = OpenAIClient(baseURL: URL(string: base)!, session: .shared)
     #expect(client.endpoint("models").absoluteString == "http://h:8000/v1/models")
-    #expect(client.endpoint("chat/completions").absoluteString
-        == "http://h:8000/v1/chat/completions")
+    #expect(
+        client.endpoint("chat/completions").absoluteString
+            == "http://h:8000/v1/chat/completions")
 }
 
 // MARK: Models
 
 @Test func parsesOmlxModelList() async throws {
     let stub = StubState()
-    stub.chunks = [Data("""
-        {"object":"list","data":[
-        {"id":"gemma-4-12B-it-qat-OptiQ-4bit","object":"model","owned_by":"omlx",\
-        "model_type":"vlm","max_model_len":16384},
-        {"id":"gemma-4-12B-it-qat-OptiQ-4bit:gemma4","object":"model","owned_by":"omlx",\
-        "model_type":"vlm","max_model_len":16384},
-        {"id":"MarkItDown","object":"model","owned_by":"omlx","model_type":"markitdown",\
-        "max_model_len":null}]}
-        """.utf8)]
+    stub.chunks = [
+        Data(
+            """
+            {"object":"list","data":[
+            {"id":"gemma-4-12B-it-qat-OptiQ-4bit","object":"model","owned_by":"omlx",\
+            "model_type":"vlm","max_model_len":16384},
+            {"id":"gemma-4-12B-it-qat-OptiQ-4bit:gemma4","object":"model","owned_by":"omlx",\
+            "model_type":"vlm","max_model_len":16384},
+            {"id":"MarkItDown","object":"model","owned_by":"omlx","model_type":"markitdown",\
+            "max_model_len":null}]}
+            """.utf8)
+    ]
     let models = try await stub.client.listModels()
     #expect(models.count == 3)
     #expect(models[0].contextTokens == 16384)
@@ -95,12 +101,12 @@ func chatModelClassification(id: String, type: String?, expected: Bool) {
     let stub = StubState()
     stub.sse(
         ": keep-alive\r\n\r\n"
-        + "data: {\"choices\":[{\"delta\":{\"role\":\"assistant\",\"content\":\"\"}}]}\r\n\r\n"
-        + "data: {\"choices\":[{\"delta\":{\"role\":\"assistant\"}}]}\n\n"
-        + "data: {\"choices\":[{\"delta\":{\"content\":null}}]}\n\n"
-        + chunk("Could ") + chunk("說") + chunk("!")
-        + "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}]}\n\n"
-        + "data: [DONE]\n\n",
+            + "data: {\"choices\":[{\"delta\":{\"role\":\"assistant\",\"content\":\"\"}}]}\r\n\r\n"
+            + "data: {\"choices\":[{\"delta\":{\"role\":\"assistant\"}}]}\n\n"
+            + "data: {\"choices\":[{\"delta\":{\"content\":null}}]}\n\n"
+            + chunk("Could ") + chunk("說") + chunk("!")
+            + "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}]}\n\n"
+            + "data: [DONE]\n\n",
         splitting: 7)
     #expect(try await collect(stub.client) == ["Could ", "說", "!"])
 }
@@ -109,8 +115,8 @@ func chatModelClassification(id: String, type: String?, expected: Bool) {
     let stub = StubState()
     stub.sse(
         "data: {\"choices\":[{\"delta\":{\"reasoning_content\":\"thinking\"}}]}\n\n"
-        + "data: {\"choices\":[{\"delta\":{\"reasoning_content\":\"x\",\"content\":\"A\"}}]}\n\n"
-        + "data: [DONE]\n\n")
+            + "data: {\"choices\":[{\"delta\":{\"reasoning_content\":\"x\",\"content\":\"A\"}}]}\n\n"
+            + "data: [DONE]\n\n")
     #expect(try await collect(stub.client) == ["A"])
 }
 
@@ -197,8 +203,9 @@ func chatModelClassification(id: String, type: String?, expected: Bool) {
     let stub = StubState()
     stub.status = 404
     stub.sse(#"{"error":{"message":"The model `nope` does not exist","code":"model_not_found"}}"#)
-    #expect(await collectError(stub.client, model: "nope")
-        == .modelNotOffered(requested: "nope", offered: []))
+    #expect(
+        await collectError(stub.client, model: "nope")
+            == .modelNotOffered(requested: "nope", offered: []))
 }
 
 @Test func other404IsRequestFailed() async {
@@ -214,7 +221,8 @@ func chatModelClassification(id: String, type: String?, expected: Bool) {
     var got: [String] = []
     do {
         for try await piece in stub.client.streamChat(
-            model: "m", messages: messages, sampling: SamplingOptions(), maxTokens: 10) {
+            model: "m", messages: messages, sampling: SamplingOptions(), maxTokens: 10)
+        {
             got.append(piece)
         }
         Issue.record("expected an error")
@@ -236,7 +244,8 @@ func chatModelClassification(id: String, type: String?, expected: Bool) {
         var count = 0
         do {
             for try await _ in client.streamChat(
-                model: "m", messages: messages, sampling: SamplingOptions(), maxTokens: 10) {
+                model: "m", messages: messages, sampling: SamplingOptions(), maxTokens: 10)
+            {
                 count += 1
                 first.signal()
             }
@@ -260,7 +269,8 @@ func chatModelClassification(id: String, type: String?, expected: Bool) {
     stub.sse(chunk("A"))
     stub.hold = true
     for try await _ in stub.client.streamChat(
-        model: "m", messages: messages, sampling: SamplingOptions(), maxTokens: 10) { break }
+        model: "m", messages: messages, sampling: SamplingOptions(), maxTokens: 10)
+    { break }
     for _ in 0..<50 where stub.stopLoadingCount == 0 {
         try await Task.sleep(for: .milliseconds(20))
     }
@@ -307,7 +317,8 @@ private func finish(_ reason: String) -> String {
     var out: [String] = []
     do {
         for try await piece in stub.client.streamChat(
-            model: "m", messages: messages, sampling: SamplingOptions(), maxTokens: 100) {
+            model: "m", messages: messages, sampling: SamplingOptions(), maxTokens: 100)
+        {
             out.append(piece)
         }
         Issue.record("expected an error")

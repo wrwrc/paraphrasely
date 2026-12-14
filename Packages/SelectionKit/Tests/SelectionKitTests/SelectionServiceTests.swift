@@ -1,5 +1,6 @@
 import AppKit
 import Testing
+
 @testable import SelectionKit
 
 @MainActor
@@ -80,11 +81,14 @@ private struct Harness {
 
         let result = await h.capture()
 
-        #expect(result == .success(Capture(
-            text: "hello", source: h.apps.describe(Harness.pid), element: h.element,
-            selectedRange: SelectionRange(location: 4, length: 5),
-            bounds: CGRect(x: 10, y: 20, width: 30, height: 40), method: .accessibility
-        )))
+        #expect(
+            result
+                == .success(
+                    Capture(
+                        text: "hello", source: h.apps.describe(Harness.pid), element: h.element,
+                        selectedRange: SelectionRange(location: 4, length: 5),
+                        bounds: CGRect(x: 10, y: 20, width: 30, height: 40), method: .accessibility
+                    )))
         #expect(h.keys.posted.isEmpty)
         #expect(h.pasteboard.snapshotCalls == 0)
         #expect(h.pasteboard.items == before)
@@ -285,9 +289,10 @@ private struct Harness {
         let result = await h.replace(capture, with: "goodbye")
 
         #expect(result == .success(.accessibility))
-        #expect(h.ax.setCalls == [
-            .range(SelectionRange(location: 4, length: 5)), .text("goodbye"),
-        ])
+        #expect(
+            h.ax.setCalls == [
+                .range(SelectionRange(location: 4, length: 5)), .text("goodbye"),
+            ])
         #expect(h.fake.value == "say goodbye there")
         #expect(h.keys.posted.isEmpty)
         #expect(h.pasteboard.snapshotCalls == 0)

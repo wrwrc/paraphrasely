@@ -20,7 +20,7 @@ public final class SystemAccessibility: AccessibilityClient {
 
     public func focusedElement() -> ElementRef? {
         guard let value = copyAttribute(kAXFocusedUIElementAttribute, of: systemWide),
-              CFGetTypeID(value) == AXUIElementGetTypeID()
+            CFGetTypeID(value) == AXUIElementGetTypeID()
         else { return nil }
         let element = value as! AXUIElement
         AXUIElementSetMessagingTimeout(element, Self.messagingTimeout)
@@ -49,26 +49,26 @@ public final class SystemAccessibility: AccessibilityClient {
 
     public func selectedRange(of element: ElementRef) -> SelectionRange? {
         guard let element = axElement(element),
-              let value = copyAttribute(kAXSelectedTextRangeAttribute, of: element),
-              let range = cfRange(from: value)
+            let value = copyAttribute(kAXSelectedTextRangeAttribute, of: element),
+            let range = cfRange(from: value)
         else { return nil }
         return SelectionRange(location: range.location, length: range.length)
     }
 
     public func bounds(of range: SelectionRange, in element: ElementRef) -> CGRect? {
         guard let element = axElement(element),
-              let parameter = axValue(from: range)
+            let parameter = axValue(from: range)
         else { return nil }
         var result: CFTypeRef?
         let error = AXUIElementCopyParameterizedAttributeValue(
             element, kAXBoundsForRangeParameterizedAttribute as CFString, parameter, &result)
         guard error == .success, let result,
-              CFGetTypeID(result) == AXValueGetTypeID()
+            CFGetTypeID(result) == AXValueGetTypeID()
         else { return nil }
         let value = result as! AXValue
         var rect = CGRect.zero
         guard AXValueGetType(value) == .cgRect, AXValueGetValue(value, .cgRect, &rect),
-              !rect.isEmpty, !rect.isNull, !rect.isInfinite
+            !rect.isEmpty, !rect.isNull, !rect.isInfinite
         else { return nil }
         return Self.appKitRect(fromAXRect: rect, primaryHeight: primaryScreenHeight())
     }
@@ -135,7 +135,7 @@ public final class SystemAccessibility: AccessibilityClient {
         let axValue = value as! AXValue
         var range = CFRange()
         guard AXValueGetType(axValue) == .cfRange,
-              AXValueGetValue(axValue, .cfRange, &range)
+            AXValueGetValue(axValue, .cfRange, &range)
         else { return nil }
         return range
     }

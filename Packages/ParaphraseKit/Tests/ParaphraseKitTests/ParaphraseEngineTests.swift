@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+
 @testable import ParaphraseKit
 
 // MARK: Routed stub
@@ -41,11 +42,12 @@ private final class RoutedStub: @unchecked Sendable {
     }
 
     func answer(_ text: String...) {
-        chatChunks = text.map { piece in
-            let json = try! JSONSerialization.data(
-                withJSONObject: ["choices": [["delta": ["content": piece]]]])
-            return Data("data: \(String(decoding: json, as: UTF8.self))\n\n".utf8)
-        } + [Data("data: [DONE]\n\n".utf8)]
+        chatChunks =
+            text.map { piece in
+                let json = try! JSONSerialization.data(
+                    withJSONObject: ["choices": [["delta": ["content": piece]]]])
+                return Data("data: \(String(decoding: json, as: UTF8.self))\n\n".utf8)
+            } + [Data("data: [DONE]\n\n".utf8)]
     }
 }
 
@@ -143,15 +145,17 @@ func autoChoiceSkipsMarkItDown(markItDownFirst: Bool) async throws {
 
 @Test func configuredModelNotOffered() async {
     let engine = stub().engine(model: "nope")
-    await #expect(throws: ParaphraseError.modelNotOffered(
-        requested: "nope",
-        offered: ["gemma-4-12B-it-qat-OptiQ-4bit", "gemma-4-12B-it-qat-OptiQ-4bit:gemma4"])
+    await #expect(
+        throws: ParaphraseError.modelNotOffered(
+            requested: "nope",
+            offered: ["gemma-4-12B-it-qat-OptiQ-4bit", "gemma-4-12B-it-qat-OptiQ-4bit:gemma4"])
     ) { try await engine.resolvedModel() }
 }
 
 @Test func noChatModel() async {
-    let stub = stub(models: Data(
-        #"{"data":[{"id":"MarkItDown","model_type":"markitdown"}]}"#.utf8))
+    let stub = stub(
+        models: Data(
+            #"{"data":[{"id":"MarkItDown","model_type":"markitdown"}]}"#.utf8))
     await #expect(throws: ParaphraseError.noChatModel(offered: ["MarkItDown"])) {
         try await stub.engine().resolvedModel()
     }
@@ -214,8 +218,9 @@ func emptyInputNeverTouchesTheServer(text: String) async {
 @Test func emptyAnswerFails() async {
     let stub = stub()
     stub.answer()
-    await #expect(throws: ParaphraseError.requestFailed(
-        status: nil, message: "The model returned no text.")
+    await #expect(
+        throws: ParaphraseError.requestFailed(
+            status: nil, message: "The model returned no text.")
     ) { try await collect(stub.engine().paraphrase("hello there")) }
 }
 
@@ -269,9 +274,11 @@ func emptyInputNeverTouchesTheServer(text: String) async {
 }
 
 @Test func checkConnectionReportsModelProblems() async {
-    #expect(await stub().engine(model: "nope").checkConnection() == .modelNotOffered(
-        requested: "nope",
-        offered: ["gemma-4-12B-it-qat-OptiQ-4bit", "gemma-4-12B-it-qat-OptiQ-4bit:gemma4"]))
+    #expect(
+        await stub().engine(model: "nope").checkConnection()
+            == .modelNotOffered(
+                requested: "nope",
+                offered: ["gemma-4-12B-it-qat-OptiQ-4bit", "gemma-4-12B-it-qat-OptiQ-4bit:gemma4"]))
     let bare = stub(models: Data(#"{"data":[]}"#.utf8))
     #expect(await bare.engine().checkConnection() == .noChatModel(offered: []))
 }

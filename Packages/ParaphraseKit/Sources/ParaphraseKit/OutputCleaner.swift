@@ -173,7 +173,8 @@ struct StreamingOutputCleaner {
     private mutating func advanceStart(final: Bool) -> String {
         head = Self.trimmedLeading(head)
         if !preambleChecked {
-            let ready = head.contains(where: \.isNewline) || head.count >= Self.startWindow
+            let ready =
+                head.contains(where: \.isNewline) || head.count >= Self.startWindow
                 || !couldBePreamble(head)
             guard final || ready else { return "" }
             preambleChecked = true

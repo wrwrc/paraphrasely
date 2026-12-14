@@ -16,7 +16,8 @@ struct ProminentButtonStyle: ButtonStyle {
             .padding(.vertical, large ? 6 : 3)
             .background(
                 RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .fill(Color.accentColor.opacity(configuration.isPressed ? 0.8 : 1)))
+                    .fill(Color.accentColor.opacity(configuration.isPressed ? 0.8 : 1))
+            )
             .opacity(isEnabled ? 1 : 0.4)
     }
 }

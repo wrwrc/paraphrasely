@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+
 @testable import ParaphraseKit
 
 private func parse(_ chunks: [String]) -> [String] {

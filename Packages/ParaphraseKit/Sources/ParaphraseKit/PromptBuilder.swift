@@ -11,7 +11,8 @@ enum PromptBuilder {
     }
 
     static func systemPrompt(for core: String, mode: ParaphraseMode) -> String {
-        var languageRule = "Keep the language and script of the text. Never translate. "
+        var languageRule =
+            "Keep the language and script of the text. Never translate. "
             + "Mixed-language text stays mixed. If it uses several languages, keep each part "
             + "in its own language."
         if let language = detectedLanguage(of: core) {

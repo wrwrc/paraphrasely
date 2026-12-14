@@ -1,4 +1,5 @@
 import Testing
+
 @testable import ParaphraseKit
 
 private let english = "The quarterly report shows that revenue grew by twelve percent last year."
