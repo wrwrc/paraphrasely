@@ -36,7 +36,19 @@ macOS ties the Accessibility grant to the code signature. With ad hoc signing, e
 2. Select Paraphrasely and remove it with the minus button.
 3. Launch the app and use the onboarding button again, or add `build/Paraphrasely.app` with the plus button.
 
-To avoid this, sign with a stable identity: `CODESIGN_IDENTITY="Apple Development: …" scripts/bundle.sh`. A free Apple Development certificate from Xcode works.
+To avoid this, sign with a stable identity. `scripts/bundle.sh` uses the first valid code-signing identity in your keychain by itself, so once you have an Apple Development certificate nothing else is needed; `CODESIGN_IDENTITY="Apple Development" scripts/bundle.sh` picks one explicitly. The grant then survives rebuilds, because the signature names the certificate and not the binary. Grant Accessibility once more after the first build signed this way.
+
+### Getting an Apple Development certificate
+
+A free Apple Account is enough.
+
+1. In Xcode, open Settings > Accounts, click +, choose Apple Account and sign in.
+2. Select the account and your team, then click Manage Certificates….
+3. Click + and choose Apple Development.
+
+`security find-identity -v -p codesigning` should then list it. The first time `codesign` uses the key, macOS may ask for your login password; choose Always Allow.
+
+If that command lists 0 valid identities, or signing fails with `unable to build chain to self-signed root` and `errSecInternalComponent`, the Mac is missing Apple's current intermediate certificate. Download "Worldwide Developer Relations - G3" from <https://www.apple.com/certificateauthority/> and import it with `security import AppleWWDRCAG3.cer -k ~/Library/Keychains/login.keychain-db`.
 
 ## Using it
 
