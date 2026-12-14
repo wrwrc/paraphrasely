@@ -4,9 +4,9 @@ A macOS menu-bar app: select text in any app, press a global shortcut, and a mod
 
 ## Checking a change
 
-1. `swift build` at the root: no warnings from this repository's code.
+1. `scripts/swift.sh build` at the root: no warnings from this repository's code. Plain `swift build` under the Command Line Tools fails for lack of the SwiftUI macro plugin.
 2. `scripts/lint.sh`: exits 0. `scripts/lint.sh --fix` reformats in place; a finding it leaves behind needs a code change.
-3. `scripts/test.sh`: exits 0 and prints a non-zero test count for each of the four packages. Always go through this script. Under the Command Line Tools, plain `swift test` runs zero tests and still exits 0, so a green plain run proves nothing. To run a subset, take the flags from the script.
+3. `scripts/test.sh`: exits 0 and prints a non-zero test count for each of the four packages. Always go through this script: it checks each package's count and fails a run with no summary, which a green plain `swift test` does not. Under the Command Line Tools, plain `swift test` runs a package's tests but cannot build the root. To run a subset: `scripts/swift.sh test --package-path <package> --filter <name>`.
 4. A view changed: run `scripts/previews.sh`, then look at every PNG in `build/previews/`, light and dark. A new panel or settings state gets a fixture in `Sources/ParaphraselyPreviews` first.
 5. Behaviour that needs a live session (the hotkey firing, capture and replace in real apps, key handling in the panel): report it as unverified. The owner tries it.
 
@@ -49,9 +49,9 @@ The engine talks to an OpenAI-compatible server it does not own, by default `htt
 
 ## Conventions
 
-- Swift 6 language mode stays on, tools version 6.2. Contain a C API that fights strict concurrency narrowly rather than lowering the mode.
+- Swift 6 language mode stays on, tools version 6.4. Contain a C API that fights strict concurrency narrowly rather than lowering the mode.
 - System frameworks only. A third-party package is the owner's decision.
-- Tests use Swift Testing (`import Testing`); XCTest is not available under the active toolchain.
+- Tests use Swift Testing (`import Testing`): `scripts/test.sh` counts tests from its summary line, so an XCTest case would go uncounted.
 - `swift format` owns the style, through `.swift-format` at the root: 100 columns, four-space indentation. It leaves comments and string literals unwrapped, so bring those inside 100 columns by hand.
 - Product rules pinned by tests: password fields are never read; text goes only to the configured server; the system permission prompt appears only from the onboarding button; a cut-off result is never offered for Replace; a selection captured by ⌘C is replaced by ⌘V; a rewrite that changes nothing gives the selection back exactly; the cleaned result is the same however the stream is cut into chunks. A change that needs one of those tests rewritten is a product decision: raise it with the owner.
 
@@ -59,4 +59,4 @@ The engine talks to an OpenAI-compatible server it does not own, by default `htt
 
 `scripts/bundle.sh` produces `build/Paraphrasely.app`, signed with the first valid code-signing identity in the keychain. macOS ties the Accessibility grant to that signature, so keep signing with it: an ad hoc build (`CODESIGN_IDENTITY=-`) of the app the owner runs loses the grant. When signing fails, the README's section on the Apple Development certificate has the known cause.
 
-The active toolchain is the Command Line Tools (Swift 6.2). Leave `xcode-select` as it is: the installed Xcode ships an older Swift than this code needs.
+The app is built with Xcode 27.2's toolchain (Swift 6.4.2). The Command Line Tools stay the active developer directory but lack the SwiftUI macro plugin, so `scripts/toolchain.sh` picks Xcode for every script through `DEVELOPER_DIR` and respects one already set; `scripts/swift.sh` runs any other swift command the same way. Leave `xcode-select` as it is: it is a system setting, and an agent does not change those.

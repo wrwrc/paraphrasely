@@ -7,7 +7,7 @@ Paraphrasely is a native macOS menu-bar app written in Swift. It works like a sm
 ## Requirements
 
 - macOS 14 or later.
-- The Swift 6.2 toolchain: Xcode 26, or the Command Line Tools with Swift 6.2.
+- Xcode 27.2 or later (Swift 6.4), in `/Applications/Xcode.app` or named by `DEVELOPER_DIR`. The package manifests refuse an older SwiftPM, and the Command Line Tools alone can't build the app: they lack the SwiftUI macro plugin.
 - An OpenAI-compatible model server running on this Mac, by default at `http://127.0.0.1:8000` (for example one serving a local model). Paraphrasely does not start or manage the server.
 
 ## Build and run
@@ -16,7 +16,7 @@ Paraphrasely is a native macOS menu-bar app written in Swift. It works like a sm
 
 The script signs the app with the identity in `CODESIGN_IDENTITY` if that is set, otherwise with the first code-signing identity in your keychain, otherwise ad hoc. See the signing caveat below.
 
-For development, `swift build` and `swift run Paraphrasely` also work. The bare binary runs, but Accessibility is then granted to the terminal binary path rather than to an app, so prefer the bundle.
+For development, `scripts/swift.sh build` and `scripts/swift.sh run Paraphrasely` also work (`scripts/swift.sh` runs `swift` with Xcode's toolchain). The bare binary runs, but Accessibility is then granted to the terminal binary path rather than to an app, so prefer the bundle.
 
 ## Granting Accessibility
 
@@ -94,7 +94,7 @@ Everything is saved in UserDefaults (domain `app.paraphrasely.Paraphrasely`) and
 
 `scripts/test.sh` runs the Swift Testing suites of the app and of three packages (`Packages/ParaphraseKit`, `Packages/SelectionKit` and `Packages/PropertyKit`). It prints each count and fails if any test fails or if a package runs zero tests.
 
-With only the Command Line Tools, plain `swift test` can't find the Testing framework and silently runs nothing, so the script adds the needed flags in that case.
+Every script builds with Xcode's toolchain, chosen through `DEVELOPER_DIR`: one you set is used; otherwise the active developer directory if it is an Xcode; otherwise `/Applications/Xcode.app`; and if there is no Xcode the script stops and says so. None of this changes `xcode-select`.
 
 Alongside the example tests, some tests state a rule "for any input" and check it against many generated inputs: the word diff rebuilds both texts, the SSE parser and the output cleaner give the same result however the stream is chunked, input preparation splits whitespace exactly, hotkeys round-trip and display modifiers in order, the selection service always restores the pasteboard and never reads a password field, panel placement stays on one screen, and the panel model offers Replace only for a complete result and resets on close. They use `Packages/PropertyKit`, a small engine in this repository (a seeded generator, input generators and a runner; no third-party package) that all three test targets share. Inside a property, check with `ensure` and `ensureEqual` from PropertyKit, not `#expect`, so a failure carries the seed.
 
@@ -153,4 +153,4 @@ The rules are in `.swift-format` at the repository root: the tool's defaults wit
 - `Packages/SelectionKit`: the global hotkey, the Accessibility permission, and selection capture and replace. It also has a `selection-probe` tool with `status`, `capture` and `replace` commands. `capture` and `replace` read and write the selection of the front app, so run them only when you mean to.
 - `Packages/PropertyKit`: the property-test engine (seeded generator, input generators and a runner). Only the test targets use it; no app code depends on it.
 - `.swift-format`: the formatting and lint rules that `scripts/lint.sh` applies.
-- `scripts/`: build, test, lint and preview scripts.
+- `scripts/`: build, test, lint and preview scripts, `toolchain.sh` (picks the toolchain the scripts share) and `swift.sh` (runs `swift` with it).

@@ -2,20 +2,11 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-CLT="/Library/Developer/CommandLineTools"
+# shellcheck source=scripts/toolchain.sh
+source "$ROOT/scripts/toolchain.sh"
 
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
-
-# Plain `swift test` cannot see the Testing framework under the Command Line Tools
-# and then runs zero tests, so pass the framework flags in that case only.
-DEV="${DEVELOPER_DIR:-$(xcode-select -p 2>/dev/null || true)}"
-FLAGS=()
-if [[ "${DEV%/}" == "$CLT" ]]; then
-  F="$CLT/Library/Developer/Frameworks"
-  FLAGS=(-Xswiftc -F -Xswiftc "$F" -Xlinker -rpath -Xlinker "$F"
-    -Xswiftc -Xfrontend -Xswiftc -disable-cross-import-overlays)
-fi
 
 # parse_summary FILE: prints "STATUS COUNT SKIPPED" from Swift Testing's summary line,
 # where STATUS is passed, failed or none (no summary line found).
@@ -46,7 +37,7 @@ run_package() {
   log="$WORK/${name//\//_}.log"
   echo
   echo "==> Testing $name"
-  swift test --package-path "$dir" ${FLAGS[@]+"${FLAGS[@]}"} 2>&1 | tee "$log" && rc=0 || rc=${PIPESTATUS[0]}
+  swift test --package-path "$dir" 2>&1 | tee "$log" && rc=0 || rc=${PIPESTATUS[0]}
   read -r status count skipped < <(parse_summary "$log")
   NAMES+=("$name")
   local cell="$count tests"
