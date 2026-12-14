@@ -41,6 +41,8 @@ struct SSEParser {
     /// that was not closed by a blank line.
     mutating func finish() -> [String] {
         var events: [String] = []
+        // A CR held back at the end of the stream was a line terminator after all.
+        if buffer.last == 0x0D { buffer.removeLast() }
         if !buffer.isEmpty {
             handleLine(buffer[...], into: &events)
             buffer.removeAll()

@@ -8,6 +8,9 @@ let package = Package(
         .library(name: "SelectionKit", targets: ["SelectionKit"]),
         .executable(name: "selection-probe", targets: ["selection-probe"]),
     ],
+    dependencies: [
+        .package(path: "../PropertyKit")
+    ],
     targets: [
         .target(
             name: "SelectionKit",
@@ -23,7 +26,10 @@ let package = Package(
         ),
         .testTarget(
             name: "SelectionKitTests",
-            dependencies: ["SelectionKit"]
+            dependencies: [
+                "SelectionKit",
+                .product(name: "PropertyKit", package: "PropertyKit"),
+            ]
         ),
     ],
     swiftLanguageModes: [.v6]

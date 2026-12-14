@@ -92,13 +92,32 @@ Everything is saved in UserDefaults (domain `app.paraphrasely.Paraphrasely`) and
 
 ## Running the tests
 
-`scripts/test.sh` runs the Swift Testing suites of the app and of both packages (`Packages/ParaphraseKit` and `Packages/SelectionKit`). It prints each count and fails if any test fails or if a package runs zero tests.
+`scripts/test.sh` runs the Swift Testing suites of the app and of three packages (`Packages/ParaphraseKit`, `Packages/SelectionKit` and `Packages/PropertyKit`). It prints each count and fails if any test fails or if a package runs zero tests.
 
 With only the Command Line Tools, plain `swift test` can't find the Testing framework and silently runs nothing, so the script adds the needed flags in that case.
+
+Alongside the example tests, some tests state a rule "for any input" and check it against many generated inputs: the word diff rebuilds both texts, the SSE parser and the output cleaner give the same result however the stream is chunked, input preparation splits whitespace exactly, hotkeys round-trip and display modifiers in order, the selection service always restores the pasteboard and never reads a password field, panel placement stays on one screen, and the panel model offers Replace only for a complete result and resets on close. They use `Packages/PropertyKit`, a small engine in this repository (a seeded generator, input generators and a runner; no third-party package) that all three test targets share. Inside a property, check with `ensure` and `ensureEqual` from PropertyKit, not `#expect`, so a failure carries the seed.
+
+The seed is fixed by default, so every run of `scripts/test.sh` checks the same 100 cases per property. A failure prints the property, the case number, the seed, the input, the reason and a line to reproduce it:
+
+```
+Property 'frameIsPanelSizedAndInsideOneScreen()' failed at case 1 of 100 (seed 0x5EED5EEDCAFEF00D).
+Input: PlacementScenario(screens: [...], size: (1893.0, 101.0), anchor: ..., mouse: ...)
+Reason: frame (3139.0, -146.0, 1893.0, 101.0) is inside no screen
+Reproduce: PARAPHRASELY_PROPERTY_SEED=0x5EED5EEDCAFEF00D scripts/test.sh
+```
+
+`PARAPHRASELY_PROPERTY_SEED=<seed>` (decimal or `0x` hex) re-runs every property with that seed, which reproduces the same case and input; any other seed explores new inputs. `PARAPHRASELY_PROPERTY_CASES=<n>` sets the number of cases per property for a longer soak, for example `PARAPHRASELY_PROPERTY_CASES=5000 scripts/test.sh`. A malformed value fails the run rather than being ignored. There is no shrinking: the input shown is the first one that failed.
 
 For an optional live check, `PARAPHRASELY_LIVE_TEST=1 scripts/test.sh` also runs one test that sends one real request to the server at `http://127.0.0.1:8000` (the default address, not the one in Settings).
 
 `scripts/previews.sh` renders the panel, settings and onboarding views to PNG files in `build/previews/` without opening any windows, in light and dark.
+
+## Linting and formatting
+
+`scripts/lint.sh` checks the formatting and style of every Swift file the repository owns (each package's `Package.swift`, `Sources` and `Tests`, for the root and every `Packages/*/`) with `swift format`, which ships with the Swift toolchain, so there is nothing to install. It is strict: any finding fails it, and it prints what to run. `scripts/lint.sh --fix` reformats in place, then lints again; findings that formatting cannot fix are still shown.
+
+The rules are in `.swift-format` at the repository root: the tool's defaults with 4-space indentation and 100-column lines, and `DontRepeatTypeInStaticProperties` off. Lint is separate from `scripts/test.sh`.
 
 ## What stays on this machine
 
@@ -130,4 +149,6 @@ For an optional live check, `PARAPHRASELY_LIVE_TEST=1 scripts/test.sh` also runs
 - `Tests/ParaphraselyCoreTests`: tests for the core.
 - `Packages/ParaphraseKit`: the engine for the model server. It also has a `paraphrase` command-line tool that paraphrases text given as an argument or on standard input (options include `--mode`, `--base-url`, `--model`, `--diff`, `--list-models` and `--timing`).
 - `Packages/SelectionKit`: the global hotkey, the Accessibility permission, and selection capture and replace. It also has a `selection-probe` tool with `status`, `capture` and `replace` commands. `capture` and `replace` read and write the selection of the front app, so run them only when you mean to.
-- `scripts/`: build, test and preview scripts.
+- `Packages/PropertyKit`: the property-test engine (seeded generator, input generators and a runner). Only the test targets use it; no app code depends on it.
+- `.swift-format`: the formatting and lint rules that `scripts/lint.sh` applies.
+- `scripts/`: build, test, lint and preview scripts.

@@ -115,7 +115,8 @@ func chatModelClassification(id: String, type: String?, expected: Bool) {
     let stub = StubState()
     stub.sse(
         "data: {\"choices\":[{\"delta\":{\"reasoning_content\":\"thinking\"}}]}\n\n"
-            + "data: {\"choices\":[{\"delta\":{\"reasoning_content\":\"x\",\"content\":\"A\"}}]}\n\n"
+            + "data: {\"choices\":[{\"delta\":{\"reasoning_content\":\"x\","
+            + "\"content\":\"A\"}}]}\n\n"
             + "data: [DONE]\n\n")
     #expect(try await collect(stub.client) == ["A"])
 }

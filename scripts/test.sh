@@ -72,6 +72,7 @@ run_package() {
 run_package "root" "$ROOT"
 run_package "Packages/ParaphraseKit" "$ROOT/Packages/ParaphraseKit"
 run_package "Packages/SelectionKit" "$ROOT/Packages/SelectionKit"
+run_package "Packages/PropertyKit" "$ROOT/Packages/PropertyKit"
 
 echo
 echo "Package                  Result"

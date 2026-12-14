@@ -1,0 +1,62 @@
+# Paraphrasely
+
+A macOS menu-bar app: select text in any app, press a global shortcut, and a model server already running on the Mac rewrites it in a floating panel; one click puts the rewrite back. `README.md` covers building, running, settings, signing and known limits: read it before changing behaviour a user can see, and change it in the same commit when that behaviour changes.
+
+## Checking a change
+
+1. `swift build` at the root: no warnings from this repository's code.
+2. `scripts/lint.sh`: exits 0. `scripts/lint.sh --fix` reformats in place; a finding it leaves behind needs a code change.
+3. `scripts/test.sh`: exits 0 and prints a non-zero test count for each of the four packages. Always go through this script. Under the Command Line Tools, plain `swift test` runs zero tests and still exits 0, so a green plain run proves nothing. To run a subset, take the flags from the script.
+4. A view changed: run `scripts/previews.sh`, then look at every PNG in `build/previews/`, light and dark. A new panel or settings state gets a fixture in `Sources/ParaphraselyPreviews` first.
+5. Behaviour that needs a live session (the hotkey firing, capture and replace in real apps, key handling in the panel): report it as unverified. The owner tries it.
+
+## Property tests
+
+A rule that holds for any input is stated as a property, beside the example tests of the same code, and `scripts/test.sh` runs it on a fixed seed. `Packages/PropertyKit` holds the seeded generator, the input generators and the `forAll` runner; the README's section on running the tests has the seed and case-count variables.
+
+- Inside `forAll`, assert with `try ensure(...)` and `try ensureEqual(...)`. `#expect` there records a failure with no seed and no input.
+- Generate a plain value that describes the scenario and build the fakes from it inside the body, so a failing input prints readably.
+- Randomness in any test comes from `SeededGenerator`, so every failure can be run again.
+- A red property has found a bug or an open question. Fix the code when the intended behaviour is written down; raise it with the owner when it is not. The property keeps its strength either way.
+- A bug a property finds also gets an example test: the default 100 cases may not reach it again.
+- After changing the output cleaner, the SSE parser or the diff, soak: `PARAPHRASELY_PROPERTY_CASES=3000 scripts/test.sh`.
+
+## The live session is the owner's
+
+This app reaches into other apps, and it is developed on the Mac it runs on. Exercise capture, replace, the pasteboard and the hotkey through fakes behind the protocols that exist for this: `AccessibilityClient`, `PasteboardClient`, `KeyEventPoster` and `ApplicationClient` in SelectionKit; `ParaphraseService`, `SelectionProviding`, `PanelPresenting`, `ClipboardWriting` and `HotkeyRegistering` in the app. A pasteboard test uses `NSPasteboard(name:)` with a unique name. See the interface through the off-screen previews.
+
+Hard guardrails on the live session. An agent never:
+
+- posts a synthetic keyboard or mouse event, or presses the global shortcut;
+- reads another app's content or selection, or writes an Accessibility value into it (so `selection-probe capture` and `replace` are the owner's to run; `selection-probe status` is safe);
+- reads, writes or clears `NSPasteboard.general`;
+- shows the Accessibility permission prompt, or takes a screenshot;
+- changes the keychain or a system setting, or uses `sudo`. Hand the owner the exact command instead.
+
+The owner may have the app running. Rebuilding under it is fine; quitting or relaunching it is theirs unless they ask.
+
+## The model server is the owner's
+
+The engine talks to an OpenAI-compatible server it does not own, by default `http://127.0.0.1:8000`. Unit tests stub HTTP with `URLProtocol`. Live requests go one at a time and stay few; the opt-in live test is `PARAPHRASELY_LIVE_TEST=1 scripts/test.sh`. Starting, stopping or configuring a server, or downloading a model, is outside this project.
+
+## Where a change goes
+
+- `Packages/ParaphraseKit`: everything about getting rewritten text out of the server (client, prompts, output cleaning, diff). Foundation and NaturalLanguage only.
+- `Packages/SelectionKit`: the hotkey, the Accessibility permission, reading and replacing the selection. AppKit and Carbon, no views.
+- `Sources/ParaphraselyCore`: the panel's state machine, settings, and the wording of every failure and status message (`Messages.swift`). No AppKit or SwiftUI, so all of it is tested without a window. Behaviour goes here.
+- `Sources/ParaphraselyUI`: SwiftUI views and AppKit windows, kept thin over Core.
+- `Packages/PropertyKit`: the property-test engine. Test targets only depend on it, and it builds without the test flags, so it stays free of `import Testing`.
+
+## Conventions
+
+- Swift 6 language mode stays on, tools version 6.2. Contain a C API that fights strict concurrency narrowly rather than lowering the mode.
+- System frameworks only. A third-party package is the owner's decision.
+- Tests use Swift Testing (`import Testing`); XCTest is not available under the active toolchain.
+- `swift format` owns the style, through `.swift-format` at the root: 100 columns, four-space indentation. It leaves comments and string literals unwrapped, so bring those inside 100 columns by hand.
+- Product rules pinned by tests: password fields are never read; text goes only to the configured server; the system permission prompt appears only from the onboarding button; a cut-off result is never offered for Replace; a selection captured by ⌘C is replaced by ⌘V; a rewrite that changes nothing gives the selection back exactly; the cleaned result is the same however the stream is cut into chunks. A change that needs one of those tests rewritten is a product decision: raise it with the owner.
+
+## Building the app the owner runs
+
+`scripts/bundle.sh` produces `build/Paraphrasely.app`, signed with the first valid code-signing identity in the keychain. macOS ties the Accessibility grant to that signature, so keep signing with it: an ad hoc build (`CODESIGN_IDENTITY=-`) of the app the owner runs loses the grant. When signing fails, the README's section on the Apple Development certificate has the known cause.
+
+The active toolchain is the Command Line Tools (Swift 6.2). Leave `xcode-select` as it is: the installed Xcode ships an older Swift than this code needs.

@@ -172,3 +172,97 @@ private func shownBeforeFinish(_ output: String) -> String {
         "<think>hmm</think>Use <think> tags<text>.", input: "Use <think> tags.",
         "<think>hmm</think>Use <think> tags.")
 }
+
+@Test func quoteDecisionIsTheSameWhateverTheChunking() {
+    // Found by a property: the quote was judged on whatever had arrived, so a closing quote on
+    // a later line changed the result. The first line decides.
+    let input = prepared(" \t" + "RSpeTMKDD—\t　🎉\t99549』在进高后\"。两前在" + "\r\n")
+    let output = "\t\t 「rSXRbdD!flaQtko\nVzctr』。609481) 经此&」❤️❤️*pcMUv,。8589　 ḧ‘\r\nX」\n　 "
+    let whole = StreamingOutputCleaner.clean(output, input: input)
+    #expect(whole.hasPrefix(" \trSXRbdD!flaQtko\n"))
+    for size in [1, 3, 7, 13, 21] {
+        #expect(streamed(output, size: size, input: input) == whole, "size \(size)")
+    }
+    var cleaner = StreamingOutputCleaner(input: input)
+    let characters = Array(output)
+    var result = ""
+    for range in [0..<13, 13..<21, 21..<27, 27..<62, 62..<characters.count] {
+        result += cleaner.feed(String(characters[range]))
+    }
+    #expect(result + cleaner.finish() == whole)
+}
+
+@Test func blankLinesAfterAnOpeningFenceDoNotLeak() {
+    let output =
+        "Okay, here are the results:\n\n```text\n\n\n👨‍👩‍👧‍👦；BDARWh\n jBEYojOZ\r\n QHZoCZU\n```\t "
+    expectClean(
+        output, input: "全来全样 UNff*。lEATwPG’\r\nhHFEuvpu{\r\n\n之长实天为",
+        "👨‍👩‍👧‍👦；BDARWh\n jBEYojOZ\r\n QHZoCZU")
+}
+
+@Test func aQuotedPartOnTheFirstLineIsKeptWhateverTheChunking() {
+    expectClean("「Hello」\nWorld", input: "你好", "「Hello」\nWorld")
+}
+
+@Test func aQuoteClosedOnTheFirstLineAndNothingAfterIsStripped() {
+    expectClean("「Hello」\n", input: "你好", "Hello")
+    expectClean("「Hello」", input: "你好", "Hello")
+}
+
+// A start decision looks at the first 200 characters only, so it is the same however much of a
+// long first line has arrived.
+
+private let longLine = String(repeating: "abcdefghij", count: 25)
+
+/// Asserts the cleaned text for the whole output, one character at a time and a few chunk sizes.
+private func expectCleanAtEverySize(
+    _ output: String, input text: String, _ expected: String,
+    sourceLocation: SourceLocation = #_sourceLocation
+) {
+    let input = prepared(text)
+    #expect(
+        StreamingOutputCleaner.clean(output, input: input) == expected,
+        sourceLocation: sourceLocation)
+    for size in [1, 2, 7, 64, 199, 200, 201] {
+        #expect(
+            streamed(output, size: size, input: input) == expected, "size \(size)",
+            sourceLocation: sourceLocation)
+    }
+}
+
+@Test func quoteClosedPastTheWindowIsJudgedAsUnclosed() {
+    expectCleanAtEverySize("\"" + longLine + "\" tail", input: "x", longLine + "\" tail")
+    expectCleanAtEverySize("「" + longLine + "」\nrest", input: "x", longLine + "」\nrest")
+}
+
+@Test func quoteClosedInsideTheWindowIsJudgedAsClosed() {
+    let line = String(longLine.prefix(150))
+    expectCleanAtEverySize("\"" + line + "\" tail", input: "x", "\"" + line + "\" tail")
+    expectCleanAtEverySize("「" + line + "」\n", input: "x", line)
+}
+
+@Test func preambleWhoseLineEndsPastTheWindowIsKept() {
+    let output = "Here is " + longLine + ":\nBody."
+    expectCleanAtEverySize(output, input: "x", output)
+}
+
+@Test func preambleWhoseLineEndsInsideTheWindowIsDropped() {
+    let output = "Here is " + String(longLine.prefix(150)) + ":\nBody."
+    expectCleanAtEverySize(output, input: "x", "Body.")
+}
+
+@Test func fenceWhoseLineEndsPastTheWindowIsKept() {
+    let output = "```" + longLine + "\nBody.\n```"
+    expectCleanAtEverySize(output, input: "x", output)
+}
+
+@Test func fenceWhoseLineEndsInsideTheWindowIsDropped() {
+    expectCleanAtEverySize(
+        "```" + String(longLine.prefix(150)) + "\nBody.\n```", input: "x", "Body.")
+}
+
+@Test func selectionThatStartsWithAQuotationMarkKeepsTheModelsQuote() {
+    expectCleanAtEverySize("'Tis the season", input: "'Tis the day", "'Tis the season")
+    expectCleanAtEverySize(
+        "\"Hello there,\"\nsaid she", input: "\"Hi there,\" she said", "\"Hello there,\"\nsaid she")
+}

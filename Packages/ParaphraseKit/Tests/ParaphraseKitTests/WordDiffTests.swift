@@ -1,4 +1,5 @@
 import Foundation
+import PropertyKit
 import Testing
 
 @testable import ParaphraseKit
@@ -106,7 +107,7 @@ func concatenationInvariants(original: String, revised: String) {
 }
 
 @Test func largeInputsFinishQuickly() {
-    var generator = SystemRandomNumberGenerator()
+    var generator = SeededGenerator(seed: 0x1A26_E1AB_5EED_0001)
     let words = (0..<5000).map { "w\($0 % 700)" }
     var edited = words
     for _ in 0..<150 { edited[Int.random(in: 0..<edited.count, using: &generator)] = "changed" }

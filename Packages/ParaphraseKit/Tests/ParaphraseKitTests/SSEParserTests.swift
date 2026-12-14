@@ -50,3 +50,9 @@ private func parse(_ chunks: [String]) -> [String] {
     #expect(parser.finish() == ["tail"])
     #expect(parser.finish().isEmpty)
 }
+
+@Test func lineEndingInALoneCRAtTheEndOfTheStreamIsComplete() {
+    var parser = SSEParser()
+    #expect(parser.feed(Array("data: x\r".utf8)) == [])
+    #expect(parser.finish() == ["x"])
+}

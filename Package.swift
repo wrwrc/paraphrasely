@@ -13,6 +13,7 @@ let package = Package(
     dependencies: [
         .package(path: "Packages/ParaphraseKit"),
         .package(path: "Packages/SelectionKit"),
+        .package(path: "Packages/PropertyKit"),
     ],
     targets: [
         .target(
@@ -57,7 +58,10 @@ let package = Package(
         ),
         .testTarget(
             name: "ParaphraselyCoreTests",
-            dependencies: ["ParaphraselyCore"]
+            dependencies: [
+                "ParaphraselyCore",
+                .product(name: "PropertyKit", package: "PropertyKit"),
+            ]
         ),
     ],
     swiftLanguageModes: [.v6]

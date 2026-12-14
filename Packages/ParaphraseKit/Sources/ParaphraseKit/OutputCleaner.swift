@@ -170,15 +170,18 @@ struct StreamingOutputCleaner {
 
     // MARK: Start of the output
 
+    /// Every decision about the start is a function of the first `startWindow` characters of the
+    /// text and of what follows a quote's closer found there, so it is the same however the text
+    /// is cut into deltas. A line counts as ended only when its newline is inside the window.
     private mutating func advanceStart(final: Bool) -> String {
         head = Self.trimmedLeading(head)
         if !preambleChecked {
             let ready =
-                head.contains(where: \.isNewline) || head.count >= Self.startWindow
-                || !couldBePreamble(head)
+                head.prefix(Self.startWindow).contains(where: \.isNewline)
+                || head.count >= Self.startWindow || !couldBePreamble(head)
             guard final || ready else { return "" }
             preambleChecked = true
-            if let newline = head.firstIndex(where: \.isNewline),
+            if let newline = head.prefix(Self.startWindow).firstIndex(where: \.isNewline),
                 isPreamble(head[..<newline])
             {
                 head = Self.trimmedLeading(String(head[head.index(after: newline)...]))
@@ -187,7 +190,9 @@ struct StreamingOutputCleaner {
         if head.isEmpty && !final { return "" }
         if !final && head.count < 3 && "```".hasPrefix(head) { return "" }
         // A fence or an opening quote is judged on the first line, so wait for it.
-        let firstLineDone = head.contains(where: \.isNewline) || head.count >= Self.startWindow
+        let firstLineDone =
+            head.prefix(Self.startWindow).contains(where: \.isNewline)
+            || head.count >= Self.startWindow
         if !final && !firstLineDone
             && (head.hasPrefix("```") || Self.quotePairs.contains { $0.open == head.first })
         {
@@ -195,18 +200,25 @@ struct StreamingOutputCleaner {
         }
 
         if head.hasPrefix("```") && !input.core.contains("```") {
-            if let newline = head.firstIndex(where: \.isNewline) {
+            if let newline = head.prefix(Self.startWindow).firstIndex(where: \.isNewline) {
                 head = String(head[head.index(after: newline)...])
                 fenceActive = true
             }
         } else if let first = head.first,
             let pair = Self.quotePairs.first(where: { $0.open == first }),
-            !isWrapped(input.core, in: pair),
-            !Self.closesEarly(head, pair)
+            !selectionStartsWithQuote
         {
-            head.removeFirst()
-            head = Self.trimmedLeading(head)
-            closer = pair.close
+            switch Self.firstLineClosing(head, pair) {
+            case .quotesAPart:
+                break
+            case .onlyWhitespaceAfter where !final:
+                // Whether this quotes the whole text or a part depends on what follows.
+                return ""
+            case .onlyWhitespaceAfter, .none:
+                head.removeFirst()
+                head = Self.trimmedLeading(head)
+                closer = pair.close
+            }
         }
         streaming = true
         let text = head
@@ -230,28 +242,50 @@ struct StreamingOutputCleaner {
         return Self.preamblePrefixes.contains { lower.hasPrefix($0) }
     }
 
-    private func isWrapped(_ text: String, in pair: (open: Character, close: Character)) -> Bool {
-        text.count > 1 && text.first == pair.open && text.last == pair.close
+    /// A leading quotation mark is the model's wrapper only when the selection itself does not
+    /// begin with one.
+    private var selectionStartsWithQuote: Bool {
+        guard let first = input.core.first else { return false }
+        return Self.quotePairs.contains { $0.open == first }
     }
 
-    /// Whether the quote at the start of `text` is closed before the end of the text, so that
-    /// it quotes a part and not the whole.
-    private static func closesEarly(_ text: String, _ pair: (open: Character, close: Character))
-        -> Bool
-    {
+    private enum QuoteClosing {
+        /// The quote is not closed within the first line (inside the start window): taken to wrap
+        /// a text of several lines, so the opener is stripped and a closer at the very end too.
+        /// Known limit: an output opening with a part quoted that way (the quote left open on its
+        /// first line) loses its opener, and a closer in mid-text stays.
+        case none
+        /// Closed on the first line, with text after it: it quotes a part and not the whole.
+        case quotesAPart
+        /// Closed on the first line, with only whitespace after it so far.
+        case onlyWhitespaceAfter
+    }
+
+    /// How the quote at the start of `text` is closed on its first line, looking for the closer
+    /// only within the first `startWindow` characters.
+    private static func firstLineClosing(
+        _ text: String, _ pair: (open: Character, close: Character)
+    ) -> QuoteClosing {
         var depth = 1
+        let windowEnd =
+            text.index(text.startIndex, offsetBy: startWindow, limitedBy: text.endIndex)
+            ?? text.endIndex
         var index = text.index(after: text.startIndex)
-        while index < text.endIndex {
+        while index < windowEnd {
             let character = text[index]
+            if character.isNewline { return .none }
             index = text.index(after: index)
             if pair.open != pair.close && character == pair.open {
                 depth += 1
             } else if character == pair.close {
                 depth -= 1
-                if depth == 0 { return text[index...].contains { !$0.isWhitespace } }
+                if depth == 0 {
+                    return text[index...].contains { !$0.isWhitespace }
+                        ? .quotesAPart : .onlyWhitespaceAfter
+                }
             }
         }
-        return false
+        return .none
     }
 
     // MARK: Body
@@ -265,6 +299,8 @@ struct StreamingOutputCleaner {
     }
 
     private mutating func emit(_ text: String) -> String {
+        // The model's own whitespace never shows before the first text: the input's replaces it.
+        let text = emittedAny ? text : Self.trimmedLeading(text)
         guard !text.isEmpty else { return "" }
         defer { emittedAny = true }
         return emittedAny ? text : input.leadingWhitespace + text
