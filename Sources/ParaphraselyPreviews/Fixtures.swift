@@ -57,6 +57,39 @@ struct FixtureOnDevice: OnDeviceService {
     }
 }
 
+/// Settings and models for the modes previews, each on its own throwaway suite.
+@MainActor enum ModesFixtures {
+    /// Names at the 30-character cap, one of them as wide as a name can be.
+    static let longNames = [
+        "Make it sound like a press release",
+        String(repeating: "W", count: 30),
+        String(repeating: "漢", count: 30),
+        "Plain language for a customer",
+        "Summarize in one sentence",
+    ]
+
+    /// The seven defaults and five of the person's own, some with 30-character names.
+    static func twelve(_ fixture: FixtureDefaults) -> AppSettings {
+        let settings = fixture.settings()
+        for name in longNames {
+            let id = settings.addMode().id
+            settings.updateMode(
+                id: id, name: String(name.prefix(ParaphraseMode.maxNameLength)),
+                instruction: "Rewrite the text. Keep its meaning.", outputLanguage: .keep)
+        }
+        return settings
+    }
+
+    /// Only the Rephrase mode is left.
+    static func one(_ fixture: FixtureDefaults) -> AppSettings {
+        let settings = fixture.settings()
+        for mode in settings.modes where mode.id != ParaphraseMode.rephrase.id {
+            settings.deleteMode(id: mode.id)
+        }
+        return settings
+    }
+}
+
 @MainActor enum Fixtures {
     static let source = SourceApp(pid: 1, bundleIdentifier: "com.apple.Notes", name: "Notes")
 

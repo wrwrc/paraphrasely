@@ -46,7 +46,7 @@ enum Messages {
                     + "and it accepts about \(limit). Select a shorter passage.",
                 actions: [])
         case .emptyInput:
-            let verb = mode == .translate ? "translate" : "paraphrase"
+            let verb = mode.outputLanguage == .pair ? "translate" : "paraphrase"
             return PanelIssue(message: "There is no text to \(verb).", actions: [])
         case .outputTruncated:
             return PanelIssue(message: truncated, actions: [.tryAgain, .copy])
@@ -183,6 +183,59 @@ enum Messages {
     static func connectionDetail(_ status: ConnectionStatus?) -> String? {
         guard case .unreachable(_, let reason) = status, !reason.isEmpty else { return nil }
         return reason
+    }
+
+    // MARK: Modes
+
+    /// What is wrong with a mode being edited, in words.
+    static func modeProblem(_ problem: ParaphraseMode.Problem) -> String {
+        switch problem {
+        case .blankName:
+            "A mode needs a name."
+        case .nameTooLong:
+            "A name can be at most \(count(ParaphraseMode.maxNameLength)) characters."
+        case .blankInstruction:
+            "A mode needs an instruction."
+        case .instructionTooLong:
+            "An instruction can be at most "
+                + "\(count(ParaphraseMode.maxInstructionLength)) characters."
+        }
+    }
+
+    /// The name of an output-language rule, for the picker.
+    static func outputLanguageLabel(_ rule: ParaphraseMode.OutputLanguage) -> String {
+        switch rule {
+        case .keep: "Same language as the text"
+        case .pair: "Translate between English and the translation language"
+        case .free: "As the instruction says"
+        }
+    }
+
+    /// How many modes there are, for the settings row.
+    static func modeCount(_ number: Int) -> String {
+        number == 1 ? "1 mode" : "\(number) modes"
+    }
+
+    static let restoreDefaultModesTitle = "Restore the default modes?"
+    static let restoreDefaultModesMessage =
+        "The seven built-in modes come back with their default text, and the modes you added "
+        + "are deleted."
+
+    /// A line under the instruction that says what it should contain, for the mode's rule.
+    static func instructionHint(_ rule: ParaphraseMode.OutputLanguage) -> String {
+        switch rule {
+        case .keep:
+            "Say what to do with the text. The result stays in the language of the text."
+        case .pair:
+            "Write \(ParaphraseMode.languageToken) where the language goes: text in the "
+                + "translation language is translated into English, and other text into it."
+        case .free:
+            "Say what to do with the text, and which language the result is in if it matters."
+        }
+    }
+
+    private static func count(_ number: Int) -> String {
+        number.formatted(.number.locale(Locale(identifier: "en_US")))
     }
 
     static let addressHint = "Enter an address like http://127.0.0.1:8000."

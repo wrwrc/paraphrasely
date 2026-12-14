@@ -12,6 +12,7 @@ public struct SettingsView: View {
 
     @State private var address: String
     @FocusState private var addressFocused: Bool
+    @State private var editingModes = false
 
     public init(model: SettingsModel, accessibility: AccessibilityStatus) {
         self.model = model
@@ -28,6 +29,10 @@ public struct SettingsView: View {
         }
         .formStyle(.grouped)
         .frame(width: Self.width)
+        .sheet(isPresented: $editingModes) {
+            ModesEditorView(model: model.modesEditor)
+                .onAppear { model.modesEditor.reloadDraft() }
+        }
     }
 
     // MARK: Model
@@ -187,10 +192,16 @@ public struct SettingsView: View {
             Picker(
                 "Default mode",
                 selection: Binding(
-                    get: { model.settings.defaultMode }, set: { model.setDefaultMode($0) })
+                    get: { model.settings.defaultModeID }, set: { model.setDefaultMode($0) })
             ) {
-                ForEach(ParaphraseMode.allCases, id: \.self) { mode in
-                    Text(mode.displayName).tag(mode)
+                ForEach(model.settings.modes) { mode in
+                    Text(mode.name).tag(mode.id)
+                }
+            }
+            LabeledContent("Modes") {
+                HStack(spacing: 8) {
+                    Text(model.modesEditor.countSummary).foregroundStyle(.secondary)
+                    Button("Edit Modes…") { editingModes = true }
                 }
             }
             Picker(

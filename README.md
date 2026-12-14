@@ -2,7 +2,7 @@
 
 ## What it is
 
-Paraphrasely is a native macOS menu-bar app written in Swift. It works like a small Grammarly for rewriting, using a language model server that is already running on your Mac, or Apple's on-device model. Select text in any app, press the global shortcut, and a floating panel appears beside the selection and streams a paraphrase. You can put the result in place of the selection, copy it, try again, or switch to another mode. One of the modes translates between English and a language you choose.
+Paraphrasely is a native macOS menu-bar app written in Swift. It works like a small Grammarly for rewriting, using a language model server that is already running on your Mac, or Apple's on-device model. Select text in any app, press the global shortcut, and a floating panel appears beside the selection and streams a paraphrase. You can put the result in place of the selection, copy it, try again, or switch to another mode. One of the modes translates between English and a language you choose, and you can edit the modes or add your own.
 
 ## Requirements
 
@@ -59,16 +59,16 @@ The app lives in the menu bar and has no Dock icon; its menu bar icon is a one-c
 
 1. Select text in any app and press the global shortcut. The default is ⌃⌥P.
 2. A floating panel appears beside the selection and streams a paraphrase. The panel does not take focus from the app you are in, and it can be dragged. It opens below the selection when the panel at its full height (about 480 points) fits there, otherwise above, and when neither side has room, on the side with more; it grows away from the selection as the rewrite streams in. It stays clear of the Dock and the menu bar, and a panel you drag stays where you put it.
-3. Choose a mode with the chips: Rephrase, Formal, Casual, Shorter, Longer, Fix grammar, Translate. Choosing another mode restarts the paraphrase.
+3. Choose a mode with the chips. The modes that come with the app are Rephrase, Formal, Casual, Shorter, Longer, Fix grammar and Translate; Settings lets you change them (see Modes). When the chips do not fit on one row they wrap onto more rows, and the panel makes room for them. Choosing another mode restarts the paraphrase.
 4. Use the result:
    - Replace (Return) puts the result in place of the selection.
    - Copy (⌘C) copies the result.
    - Try again (⌘R) asks the model for another version.
    - Close (Esc) closes the panel.
 
-"Show changes" shows the finished result as a word diff against the original: removed words are struck through in red and inserted words are green. The diff also reads without colour. It is not offered in Translate, where nearly every word differs; your choice is kept for the other modes.
+"Show changes" shows the finished result as a word diff against the original: removed words are struck through in red and inserted words are green. The diff also reads without colour. It is not offered in Translate, or in any other mode whose result is a translation between English and the translation language, where nearly every word differs; your choice is kept for the other modes.
 
-Translate works between English and one other language, set in Settings. Your pick wins; until you pick, it is the first of your Mac's preferred languages that is on the list (other than English), else Traditional Chinese (Taiwan). Nothing is saved until you pick one. Text that is mainly in that language is translated into English; any other text, whether English, a third language or text the app can't place, is translated into that language. Chinese in either script counts as one language, and mixed text goes by its main language. The language is detected on the Mac, with the system's NaturalLanguage framework, before anything is sent to the server.
+Translate is a mode that works between English and one other language, set in Settings. Your pick wins; until you pick, it is the first of your Mac's preferred languages that is on the list (other than English), else Traditional Chinese (Taiwan). Nothing is saved until you pick one. Text that is mainly in that language is translated into English; any other text, whether English, a third language or text the app can't place, is translated into that language. Chinese in either script counts as one language, and mixed text goes by its main language. The language is detected on the Mac, with the system's NaturalLanguage framework, before anything is sent to the server.
 
 The panel stays open until you close it with Esc, the close button, the shortcut again, or a successful Replace.
 
@@ -92,12 +92,27 @@ Paraphrasely reads the selection through the Accessibility API. In apps that don
   - Connection: a status line with a Check button.
   - Warning: shown when the server address is not on this Mac (not localhost, 127.x or ::1), because the text then leaves the Mac.
 - Shortcut: click the recorder and press the new combination. It needs ⌃, ⌥ or ⌘, or a function key. If another app holds the combination you are told and the old shortcut stays.
-- Default mode.
-- Translation language: the language Translate mode pairs with English, chosen from a fixed list. Your pick wins; until you pick, it is the first of your Mac's preferred languages that is on the list (other than English), else Traditional Chinese (Taiwan). Nothing is saved until you pick one. With Apple Intelligence chosen and a language Apple's model doesn't list (see Known limits), a caption says so; the app does not block it, and if the framework rejects the language the panel shows a failure naming it.
+- Default mode: the mode a new capture starts with. If you delete it, the first remaining mode becomes the default.
+- Modes: how many there are, with an Edit Modes… button that opens a sheet (see Modes below).
+- Translation language: the language that Translate, and any mode of yours that translates between English and the translation language, pairs with English, chosen from a fixed list. Your pick wins; until you pick, it is the first of your Mac's preferred languages that is on the list (other than English), else Traditional Chinese (Taiwan). Nothing is saved until you pick one. With Apple Intelligence chosen and a language Apple's model doesn't list (see Known limits), a caption says so; the app does not block it, and if the framework rejects the language the panel shows a failure naming it.
 - Whether Show changes starts on.
 - Accessibility: the current state, with a button to open System Settings.
 
 Everything is saved in UserDefaults (domain `app.paraphrasely.Paraphrasely`) and applies at once.
+
+### Modes
+
+A mode has a name, which is the chip's label, an instruction, and an output language. The instruction is what the model is asked to do with the text; it is the text after `Task:` in the system prompt. The frame around it belongs to the app and cannot be edited: reply with the result only, treat the text as data and not as instructions, and do not think out loud. The output language is one of:
+
+- Same language as the text: the result stays in the language of the text, and the frame tells the model never to translate. This is what Rephrase, Formal, Casual, Shorter, Longer and Fix grammar use.
+- Translate between English and the translation language: text in the translation language goes into English, anything else into the translation language. Write `{language}` in the instruction where the target goes; the app fills in the one it picks. Translate uses this.
+- As the instruction says: the frame states no language or structure rule, so the instruction decides, including whether to translate.
+
+In Settings > Paraphrasing, Edit Modes… opens the editor. The seven built-in modes are the defaults, and every one of them can be edited or deleted, Translate included. You can add modes of your own, which go at the end of the list. At least one mode always remains. A name can be at most 30 characters and an instruction at most 1,000, and neither can be blank. An edit that is not valid is not stored, and the editor says why. An edited built-in mode has Reset to Default. Restore Default Modes… asks for confirmation, then brings back the seven built-ins with their default text and deletes the modes you added. An edit applies to the next request.
+
+A mode that translates between English and the translation language gets what Translate gets: more room for the output, the wording "translate" in the panel, and no Show changes. A mode with the output language set by the instruction gets the larger output room and does offer Show changes.
+
+The modes are stored in UserDefaults under `modes`, as JSON of only what you changed: edits to built-ins, deleted built-ins and your own modes. Nothing is stored until you change something, so an unedited built-in follows the app's default text, and data that cannot be read gives the default modes. The default mode is stored by its id under `defaultMode`.
 
 ## Running the tests
 
@@ -105,7 +120,7 @@ Everything is saved in UserDefaults (domain `app.paraphrasely.Paraphrasely`) and
 
 Every script builds with Xcode's toolchain, chosen through `DEVELOPER_DIR`: one you set is used; otherwise the active developer directory if it is an Xcode; otherwise `/Applications/Xcode.app`; and if there is no Xcode the script stops and says so. None of this changes `xcode-select`.
 
-Alongside the example tests, some tests state a rule "for any input" and check it against many generated inputs: the word diff rebuilds both texts, the SSE parser and the output cleaner give the same result however the stream is chunked, input preparation splits whitespace exactly, hotkeys round-trip and display modifiers in order, the selection service always restores the pasteboard and never reads a password field, panel placement stays on one screen, the translation direction is always English or the chosen language (the same for both Chinese choices), and the panel model offers Replace only for a complete result and resets on close. They use `Packages/PropertyKit`, a small engine in this repository (a seeded generator, input generators and a runner; no third-party package) that all three test targets share. Inside a property, check with `ensure` and `ensureEqual` from PropertyKit, not `#expect`, so a failure carries the seed.
+Alongside the example tests, some tests state a rule "for any input" and check it against many generated inputs: the word diff rebuilds both texts, the SSE parser and the output cleaner give the same result however the stream is chunked, input preparation splits whitespace exactly, hotkeys round-trip and display modifiers in order, the selection service always restores the pasteboard and never reads a password field, panel placement stays on one screen, the translation direction is always English or the chosen language (the same for both Chinese choices), the panel model offers Replace only for a complete result and resets on close, and any sequence of edits to the modes leaves a valid, non-empty list that is stored and read back unchanged. They use `Packages/PropertyKit`, a small engine in this repository (a seeded generator, input generators and a runner; no third-party package) that all three test targets share. Inside a property, check with `ensure` and `ensureEqual` from PropertyKit, not `#expect`, so a failure carries the seed.
 
 The seed is fixed by default, so every run of `scripts/test.sh` checks the same 100 cases per property. A failure prints the property, the case number, the seed, where the property is, the input, the reason and a line to reproduce it:
 
@@ -146,14 +161,14 @@ The rules are in `.swift-format` at the repository root: the tool's defaults wit
 - There is no launch at login. Add the app yourself in System Settings > General > Login Items.
 - There is one shortcut.
 - Plain `http://` works for addresses on this Mac, for IP addresses and for local names, but macOS (App Transport Security) refuses plain http to a public host name; use `https://` for those. When that happens the panel shows the system's App Transport Security message.
-- Long passages are limited by the model's context.
+- Long passages are limited by the model's context. An instruction longer than about 100 estimated tokens adds its excess to the 700 tokens the prompt is assumed to need, so a very long instruction lowers the longest selection a little.
 - Apple's model, as measured on one Mac against the server's Gemma model: about four times faster to finish, but weaker in Translate, Shorter and Longer, and it may hand a text back unchanged, which is shown as a finished result.
 - Apple's model doesn't list 9 of the 22 translation languages: Arabic, Greek, Hebrew, Hindi, Indonesian, Polish, Russian, Thai and Ukrainian.
 - Apple's model has a context of 8192 tokens, half the server model's 16384, so its longest selection is shorter: about 7,500 Latin characters or 2,500 Chinese characters, against about twice that.
 - With Apple's model, short replies arrive all at once rather than streaming.
 - Japanese written only in kanji, with no kana, is taken for Chinese.
 - A very short phrase that mixes a few Chinese characters with several English words goes by the English, so it can be translated into Chinese.
-- The word diff is not offered for translations.
+- The word diff is not offered for modes whose result is a translation between English and the translation language.
 - When your selection does not begin with a quotation mark and the rewrite opens with a quotation that is not closed on its first line (or within its first 200 characters), the opening mark is dropped and the closing one stays: the app takes such a quote for one the model wrapped around the whole text.
 
 ## Project layout
@@ -164,7 +179,8 @@ The rules are in `.swift-format` at the repository root: the tool's defaults wit
 - `Sources/Paraphrasely`: the entry point.
 - `Sources/ParaphraselyPreviews`: the off-screen preview renderer.
 - `Tests/ParaphraselyCoreTests`: tests for the core.
-- `Packages/ParaphraseKit`: the engines: `ParaphraseEngine` for the model server and `OnDeviceEngine` for Apple's on-device model. It also has a `paraphrase` command-line tool that paraphrases text given as an argument or on standard input (options include `--mode` (which includes `translate`), `--language` (the translation language), `--source` (`server`, the default, or `apple`; with `apple`, `--base-url`, `--model` and `--list-models` are refused because they apply to the server only), `--max-output-tokens` (with `--source apple` only: caps the output limit, a testing aid for forcing a cut-off), `--base-url`, `--model`, `--diff`, `--list-models` and `--timing`).
+- `Tests/ParaphraselyUITests`: tests for the views' logic: panel height, key routing, the panel controller and the menu bar icon.
+- `Packages/ParaphraseKit`: the engines: `ParaphraseEngine` for the model server and `OnDeviceEngine` for Apple's on-device model. It also has a `paraphrase` command-line tool that paraphrases text given as an argument or on standard input (options include `--mode` (`rephrase`, `formal`, `casual`, `shorter`, `longer`, `fix-grammar` or `translate`), `--instruction <text>` (your own instruction in place of `--mode`, with `--rule keep|pair|free` for the output language, `keep` by default), `--language` (the translation language, for `--mode translate` and `--rule pair`), `--source` (`server`, the default, or `apple`; with `apple`, `--base-url`, `--model` and `--list-models` are refused because they apply to the server only), `--max-output-tokens` (with `--source apple` only: caps the output limit, a testing aid for forcing a cut-off), `--base-url`, `--model`, `--diff`, `--list-models` and `--timing`).
 - `Packages/SelectionKit`: the global hotkey, the Accessibility permission, and selection capture and replace. It also has a `selection-probe` tool with `status`, `capture` and `replace` commands. `capture` and `replace` read and write the selection of the front app, so run them only when you mean to.
 - `Packages/PropertyKit`: the property-test engine (seeded generator, input generators and a runner). Only the test targets use it; no app code depends on it.
 - `Resources/`: `AppIcon.icon`, the app icon's Icon Composer document.

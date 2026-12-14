@@ -11,6 +11,7 @@ public final class AppSettings {
         static let modelName = "modelName"
         static let hotkey = "hotkey"
         static let defaultMode = "defaultMode"
+        static let modes = "modes"
         static let showChangesByDefault = "showChangesByDefault"
         static let translationLanguage = "translationLanguage"
         static let modelSource = "modelSource"
@@ -37,9 +38,30 @@ public final class AppSettings {
         didSet { defaults.set(try? JSONEncoder().encode(hotkey), forKey: Key.hotkey) }
     }
 
-    /// The mode a new capture starts with.
+    /// The modes, with the person's changes to them. Written on every change, and removed once
+    /// the list equals the defaults again.
+    public private(set) var modeList: ModeList {
+        didSet {
+            if let data = modeList.encoded() {
+                defaults.set(data, forKey: Key.modes)
+            } else {
+                defaults.removeObject(forKey: Key.modes)
+            }
+        }
+    }
+
+    /// The modes in order, never empty.
+    public var modes: [ParaphraseMode] { modeList.modes }
+
+    /// The id of the mode a new capture starts with; always the id of a mode in the list.
+    public var defaultModeID: String {
+        didSet { defaults.set(defaultModeID, forKey: Key.defaultMode) }
+    }
+
+    /// The mode a new capture starts with: the one `defaultModeID` names, else the first.
     public var defaultMode: ParaphraseMode {
-        didSet { defaults.set(defaultMode.rawValue, forKey: Key.defaultMode) }
+        let modes = modes
+        return modes.first { $0.id == defaultModeID } ?? modes[0]
     }
 
     /// Whether the panel opens with the changes marked.
@@ -47,8 +69,8 @@ public final class AppSettings {
         didSet { defaults.set(showChangesByDefault, forKey: Key.showChangesByDefault) }
     }
 
-    /// The language Translate mode pairs with English: text in it goes into English, other text
-    /// goes into it.
+    /// The language a pair mode (Translate) pairs with English: text in it goes into English,
+    /// other text goes into it.
     public var translationLanguage: TranslationLanguage {
         didSet { defaults.set(translationLanguage.rawValue, forKey: Key.translationLanguage) }
     }
@@ -76,9 +98,12 @@ public final class AppSettings {
         hotkey =
             defaults.data(forKey: Key.hotkey)
             .flatMap { try? JSONDecoder().decode(Hotkey.self, from: $0) } ?? .defaultHotkey
-        defaultMode =
+        let list = ModeList(data: defaults.data(forKey: Key.modes))
+        modeList = list
+        let modes = list.modes
+        defaultModeID =
             defaults.string(forKey: Key.defaultMode)
-            .flatMap(ParaphraseMode.init(rawValue:)) ?? .rephrase
+            .flatMap { id in modes.contains { $0.id == id } ? id : nil } ?? modes[0].id
         showChangesByDefault = defaults.bool(forKey: Key.showChangesByDefault)
         modelSource =
             defaults.string(forKey: Key.modelSource)
@@ -87,6 +112,59 @@ public final class AppSettings {
             defaults.string(forKey: Key.translationLanguage)
             .flatMap(TranslationLanguage.init(rawValue:))
             ?? TranslationLanguage.preferred(from: preferredLanguages)
+    }
+
+    // MARK: Modes
+
+    /// Adds a mode at the end and returns it.
+    @discardableResult
+    public func addMode(id: String = UUID().uuidString) -> ParaphraseMode {
+        changeModes { $0.add(id: id) }
+    }
+
+    /// Stores an edit of a mode; returns what is wrong when it is not valid, and then nothing
+    /// changes.
+    @discardableResult
+    public func updateMode(
+        id: String, name: String, instruction: String,
+        outputLanguage: ParaphraseMode.OutputLanguage
+    ) -> ParaphraseMode.Problem? {
+        changeModes {
+            $0.update(
+                id: id, name: name, instruction: instruction, outputLanguage: outputLanguage)
+        }
+    }
+
+    /// Deletes a mode; false for the last mode and for an unknown id. Deleting the default mode
+    /// makes the first remaining mode the default.
+    @discardableResult
+    public func deleteMode(id: String) -> Bool {
+        changeModes { $0.delete(id: id) }
+    }
+
+    /// Puts a built-in mode back to its default text and rule.
+    public func resetMode(id: String) {
+        changeModes { $0.reset(id: id) }
+    }
+
+    /// Puts back the seven built-ins and removes the person's own modes.
+    public func restoreDefaultModes() {
+        changeModes { $0.restoreDefaults() }
+    }
+
+    /// Makes `id` the default mode when it names a mode in the list.
+    public func setDefaultModeID(_ id: String) {
+        guard modeList.mode(id: id) != nil else { return }
+        defaultModeID = id
+    }
+
+    /// Applies `change` to the list, writes it once, and keeps the default valid.
+    private func changeModes<Result>(_ change: (inout ModeList) -> Result) -> Result {
+        var list = modeList
+        let result = change(&list)
+        if list != modeList { modeList = list }
+        if list.mode(id: defaultModeID) == nil { defaultModeID = list.modes[0].id }
+        return result
     }
 
     /// The engine configuration the stored address and model make; the default address when the

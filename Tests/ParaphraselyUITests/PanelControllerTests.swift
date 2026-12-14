@@ -47,11 +47,11 @@ private struct StubOnDevice: OnDeviceService {
     let defaults: UserDefaults
     private let suite: String
 
-    init(mouse: CGPoint = CGPoint(x: 300, y: 150)) {
+    init(mouse: CGPoint = CGPoint(x: 300, y: 150), modes: Int = 7) {
         _ = NSApplication.shared
         suite = "PanelControllerTests-\(UUID().uuidString)"
         defaults = UserDefaults(suiteName: suite)!
-        let settings = AppSettings(defaults: defaults, preferredLanguages: ["en-US"])
+        let settings = PanelHeightTests.settings(defaults, modes: modes)
         let windows = AppWindows(
             settingsModel: SettingsModel(
                 settings: settings, engine: StubEngine(), onDevice: StubOnDevice(),
@@ -158,6 +158,20 @@ struct PanelControllerTests {
         #expect(grown.height > shown.height)
         #expect(abs(grown.minY - (anchor.maxY + PanelPlacement.gap)) < 0.5, "\(shown) -> \(grown)")
         #expect(Rig.visible.contains(grown))
+    }
+
+    /// Twelve modes wrap onto more rows: the taller panel still sits on the side of the
+    /// selection that has room for it, inside the visible frame.
+    @Test func aTallChipRowStillGetsTheSideOfTheSelectionThatFitsIt() async throws {
+        let rig = Rig(modes: 12)
+        defer { rig.tearDown() }
+        // Too little room below for the panel at its tallest, so it goes above the selection.
+        let anchor = CGRect(x: 200, y: 250, width: 300, height: 18)
+        rig.controller.showPanel(near: anchor)
+        try await rig.grow()
+
+        #expect(Rig.visible.contains(rig.frame), "\(rig.frame)")
+        #expect(rig.frame.minY >= anchor.maxY, "\(rig.frame) should sit above \(anchor)")
     }
 
     @Test func aDraggedPanelKeepsItsTopLeftWhenItGrows() async throws {

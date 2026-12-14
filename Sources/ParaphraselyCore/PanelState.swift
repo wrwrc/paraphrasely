@@ -127,8 +127,18 @@ public struct PanelState: Sendable, Equatable {
         phase == .truncated ? Messages.truncated : nil
     }
 
-    /// Whether the changes can be marked: a translation has no word-level diff to show.
-    public var canShowChanges: Bool { mode != .translate }
+    /// Whether the changes can be marked: the result of a pair mode (a translation) has no
+    /// word-level diff to show.
+    public var canShowChanges: Bool { mode.outputLanguage != .pair }
+
+    /// The label of the compose button.
+    public var composeVerb: String { mode.outputLanguage == .pair ? "Translate" : "Paraphrase" }
+
+    /// The hint in the empty compose editor.
+    public var composePlaceholder: String {
+        mode.outputLanguage == .pair
+            ? "Type or paste text to translate" : "Type or paste text to paraphrase"
+    }
 
     /// The word-level changes from `original` to `result`; nil unless changes can be shown, are
     /// on, and the result is complete.

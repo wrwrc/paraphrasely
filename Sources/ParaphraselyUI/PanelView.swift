@@ -11,11 +11,32 @@ public struct PanelView: View {
     public static let width: CGFloat = 460
     static let padding: CGFloat = 14
     static let maxResultHeight: CGFloat = 260
-    /// An upper bound on the panel's height in any state shown next to a selection: the result at
-    /// `maxResultHeight` with the footer and the longest warning (456 measured, plus a margin).
-    /// Placement picks the side of the selection for this height; `PanelHeightTests` keeps it
-    /// an upper bound.
-    static let tallestHeight: CGFloat = 480
+    /// An upper bound on the panel's height in any state shown next to a selection, with the
+    /// chips on one row: the result at `maxResultHeight` with the footer and the longest warning
+    /// (456 measured, plus a margin).
+    static let tallestHeightWithOneChipRow: CGFloat = 480
+    /// The close button's tap area; its right 4 points reach into the panel's padding, so the
+    /// glyph sits where it always has and the chips get the room.
+    private static let closeWidth: CGFloat = 16
+    private static let closeOverhang: CGFloat = 4
+    private static let headerSpacing: CGFloat = 2
+    /// The width left for the chips beside the close button.
+    static let chipRowWidth: CGFloat =
+        width - 2 * padding - (closeWidth - closeOverhang) - headerSpacing
+
+    /// An upper bound on the panel's height in any state shown next to a selection, for these
+    /// modes: placement picks the side of the selection for this height; `PanelHeightTests`
+    /// keeps it an upper bound. Each chip row beyond the first adds its height, measured with
+    /// the chip row the header shows.
+    static func tallestHeight(for modes: [ParaphraseMode]) -> CGFloat {
+        let oneRow = chipRowHeight(for: Array(modes.prefix(1)))
+        return tallestHeightWithOneChipRow + max(0, chipRowHeight(for: modes) - oneRow)
+    }
+
+    private static func chipRowHeight(for modes: [ParaphraseMode]) -> CGFloat {
+        let row = ChipRow(modes: modes, selectedID: nil, select: { _ in })
+        return NSHostingView(rootView: row).fittingSize.height
+    }
     private static let resultInset: CGFloat = 10
 
     let model: PanelModel
@@ -52,21 +73,18 @@ public struct PanelView: View {
     // MARK: Header
 
     private var header: some View {
-        HStack(spacing: 2) {
-            ForEach(ParaphraseMode.allCases, id: \.self) { mode in
-                ModeChip(title: mode.displayName, isSelected: state.mode == mode) {
-                    model.selectMode(mode)
-                }
-            }
+        HStack(alignment: .top, spacing: Self.headerSpacing) {
+            ChipRow(modes: model.modes, selectedID: state.mode.id) { model.selectMode($0) }
             Spacer(minLength: 0)
             Button(action: model.close) {
                 Image(systemName: "xmark")
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(.secondary)
-                    .frame(width: 20, height: 22)
+                    .frame(width: Self.closeWidth, height: 22)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .padding(.trailing, -Self.closeOverhang)
             .help("Close (Esc)")
             .accessibilityLabel("Close")
         }
@@ -78,16 +96,13 @@ public struct PanelView: View {
         VStack(alignment: .trailing, spacing: 8) {
             ComposeEditor(
                 text: Binding(get: { state.composeText }, set: { model.setComposeText($0) }),
-                placeholder: state.mode == .translate
-                    ? "Type or paste text to translate" : "Type or paste text to paraphrase")
-            Button(composeVerb, action: model.paraphraseCompose)
+                placeholder: state.composePlaceholder)
+            Button(state.composeVerb, action: model.paraphraseCompose)
                 .buttonStyle(.prominent)
                 .disabled(state.composeText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                .help("\(composeVerb) (⌘Return)")
+                .help("\(state.composeVerb) (⌘Return)")
         }
     }
-
-    private var composeVerb: String { state.mode == .translate ? "Translate" : "Paraphrase" }
 
     // MARK: Result
 
@@ -246,6 +261,76 @@ public struct PanelView: View {
     }
 }
 
+/// The mode chips, flowing onto as many rows as the width needs.
+private struct ChipRow: View {
+    let modes: [ParaphraseMode]
+    let selectedID: String?
+    let select: (ParaphraseMode) -> Void
+
+    var body: some View {
+        ChipFlowLayout(spacing: 2, rowSpacing: 4) {
+            ForEach(modes) { mode in
+                ModeChip(title: mode.name, isSelected: selectedID == mode.id) { select(mode) }
+            }
+        }
+        .frame(width: PanelView.chipRowWidth, alignment: .leading)
+    }
+}
+
+/// Lays subviews out left to right, starting a new row when the next does not fit. A subview
+/// wider than a row gets the row's width.
+private struct ChipFlowLayout: Layout {
+    let spacing: CGFloat
+    let rowSpacing: CGFloat
+
+    private func rows(_ subviews: Subviews, width: CGFloat) -> [[(index: Int, size: CGSize)]] {
+        var rows: [[(index: Int, size: CGSize)]] = [[]]
+        var x: CGFloat = 0
+        for (index, subview) in subviews.enumerated() {
+            var size = subview.sizeThatFits(.unspecified)
+            size.width = min(size.width, width)
+            if x > 0, x + spacing + size.width > width {
+                rows.append([])
+                x = 0
+            }
+            x += (x > 0 ? spacing : 0) + size.width
+            rows[rows.count - 1].append((index, size))
+        }
+        return rows
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? .infinity
+        let rows = rows(subviews, width: width)
+        var widest: CGFloat = 0
+        var height: CGFloat = 0
+        for row in rows {
+            widest = max(
+                widest,
+                row.reduce(0) { $0 + $1.size.width } + spacing * max(0, CGFloat(row.count - 1)))
+            height += (row.map(\.size.height).max() ?? 0)
+        }
+        height += rowSpacing * CGFloat(max(0, rows.count - 1))
+        return CGSize(width: proposal.width ?? widest, height: height)
+    }
+
+    func placeSubviews(
+        in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()
+    ) {
+        var y = bounds.minY
+        for row in rows(subviews, width: bounds.width) {
+            var x = bounds.minX
+            for (index, size) in row {
+                subviews[index].place(
+                    at: CGPoint(x: x, y: y), anchor: .topLeading,
+                    proposal: ProposedViewSize(size))
+                x += size.width + spacing
+            }
+            y += (row.map(\.size.height).max() ?? 0) + rowSpacing
+        }
+    }
+}
+
 private struct ModeChip: View {
     let title: String
     let isSelected: Bool
@@ -256,7 +341,6 @@ private struct ModeChip: View {
             Text(title)
                 .font(.system(size: 11.5, weight: .medium))
                 .lineLimit(1)
-                .fixedSize()
                 .foregroundStyle(isSelected ? Color.white : Color.primary)
                 .padding(.horizontal, 5)
                 .padding(.vertical, 4)

@@ -67,7 +67,7 @@ enum PanelStep: Sendable {
         return Gen<PanelStep>.frequency([
             (6, Gen<Bool>.bool.map { PanelStep.hotkey(ownAppActive: $0) }),
             (2, outcome.map { PanelStep.nextCapture($0) }),
-            (2, Gen<ParaphraseMode>.element(of: ParaphraseMode.allCases).map { .selectMode($0) }),
+            (2, Gen<ParaphraseMode>.element(of: ParaphraseMode.builtIns).map { .selectMode($0) }),
             (2, .constant(.tryAgain)),
             (2, .constant(.paraphraseCompose)),
             (2, anyText.map { .setComposeText($0) }),
@@ -142,7 +142,7 @@ struct PanelModelPropertyTests {
                         state.canShowChanges && state.showChanges && state.phase == .done,
                         "diff shown too early")
                 }
-                if state.mode == .translate {
+                if state.mode.outputLanguage == .pair {
                     try ensure(state.diffSegments == nil, "diff shown in Translate mode")
                 }
                 var finishes = false

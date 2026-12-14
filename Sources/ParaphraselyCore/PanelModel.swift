@@ -39,6 +39,9 @@ public final class PanelModel {
         self.state = PanelState()
     }
 
+    /// The modes the chips offer: the settings' list as it is now.
+    public var modes: [ParaphraseMode] { settings.modes }
+
     /// A model showing `state` with inert dependencies, for previews of every state.
     public static func fixture(state: PanelState, settings: AppSettings) -> PanelModel {
         let model = PanelModel(
@@ -130,6 +133,7 @@ public final class PanelModel {
 
     /// Switches the mode and sends the same text again; in an empty compose only sets the mode.
     public func selectMode(_ mode: ParaphraseMode) {
+        let mode = current(mode)
         state.mode = mode
         guard let text = sourceText, !isBlank(text) else {
             cancelRequest()
@@ -241,7 +245,14 @@ public final class PanelModel {
         activeTask = nil
     }
 
+    /// The definition of `mode` in the settings now, so an edit made while the panel is open
+    /// applies to the next request; the mode itself when it was deleted meanwhile.
+    private func current(_ mode: ParaphraseMode) -> ParaphraseMode {
+        settings.modes.first { $0.id == mode.id } ?? mode
+    }
+
     private func startRequest(_ text: String, mode: ParaphraseMode) {
+        let mode = current(mode)
         cancelRequest()
         let id = requestID
         state.original = text

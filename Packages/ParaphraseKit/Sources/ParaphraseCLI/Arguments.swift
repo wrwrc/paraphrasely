@@ -6,7 +6,8 @@ private let firstTags = allTags.prefix(allTags.count / 2).joined(separator: ", "
 private let lastTags = allTags.suffix(allTags.count - allTags.count / 2).joined(separator: ", ")
 
 public let usageText = """
-    Usage: paraphrase [--mode <mode>] [--language <tag>] [--base-url <url>] [--model <name>]
+    Usage: paraphrase [--mode <mode> | --instruction <text> [--rule <keep|pair|free>]]
+                      [--language <tag>] [--base-url <url>] [--model <name>]
                       [--source <server|apple>] [--diff] [--list-models] [--timing] [text]
 
     Paraphrases text with a model on an OpenAI-compatible server, or with Apple's on-device
@@ -15,11 +16,18 @@ public let usageText = """
     Options:
       --mode <mode>      rephrase (default), formal, casual, shorter, longer, fix-grammar,
                          translate
-      --language <tag>   with --mode translate, the language paired with English: text in
-                         that language goes into English, any other text into it. Default:
-                         the first of the Mac's preferred languages that is on the list,
-                         other than English, or zh-Hant-TW when there is none. One of
-                         \(firstTags),
+      --instruction <text>
+                         a custom instruction instead of --mode, up to
+                         \(ParaphraseMode.maxInstructionLength) characters. With --rule pair,
+                         {language} in it stands for the language the text goes into
+      --rule <rule>      with --instruction, the language of the result: keep (default), the
+                         language of the text; pair, translate between English and --language
+                         as --mode translate does; free, whatever the instruction says
+      --language <tag>   with --mode translate or --rule pair, the language paired with
+                         English: text in that language goes into English, any other text
+                         into it. Default: the first of the Mac's preferred languages that is
+                         on the list, other than English, or zh-Hant-TW when there is none.
+                         One of \(firstTags),
                          \(lastTags)
       --source <source>  where rewrites come from: server (default), the model server; apple,
                          Apple's on-device model (macOS 27 and Apple Intelligence)
@@ -29,7 +37,7 @@ public let usageText = """
                          cap the output limit at n tokens, to force a cut-off; --source apple
                          only
       --diff             after the result, print a word diff: [-removed-] {+inserted+}
-                         (not with --mode translate)
+                         (not with --mode translate or --rule pair)
       --list-models      list the server's models and exit; --source server only
       --timing           report time to first token and total time on stderr
       --help             show this help
@@ -38,7 +46,7 @@ public let usageText = """
 
 public struct Arguments: Sendable {
     public var mode = ParaphraseMode.rephrase
-    /// The language paired with English in translate mode; nil when `--language` is absent.
+    /// The language paired with English in a pair mode; nil when `--language` is absent.
     public var language: TranslationLanguage?
     public var source = ModelSource.server
     public var baseURL = ServerConfiguration.defaultBaseURL
@@ -61,6 +69,9 @@ public func parseArguments(_ args: [String]) throws -> Arguments {
     var index = 0
     var flagsEnded = false
     var serverOnly: [String] = []
+    var modeGiven = false
+    var instruction: String?
+    var rule: ParaphraseMode.OutputLanguage?
 
     func value(for flag: String) throws -> String {
         index += 1
@@ -107,6 +118,17 @@ public func parseArguments(_ args: [String]) throws -> Arguments {
                     throw UsageError(message: "Unknown mode \"\(raw)\".")
                 }
                 result.mode = mode
+                modeGiven = true
+            case "--instruction":
+                instruction = try value(for: arg)
+            case "--rule":
+                let raw = try value(for: arg)
+                guard let parsed = ParaphraseMode.OutputLanguage(rawValue: raw) else {
+                    let valid = ParaphraseMode.OutputLanguage.allCases.map(\.rawValue)
+                        .joined(separator: ", ")
+                    throw UsageError(message: "Unknown rule \"\(raw)\". Valid rules: \(valid).")
+                }
+                rule = parsed
             case "--language":
                 let raw = try value(for: arg)
                 guard let language = TranslationLanguage(rawValue: raw) else {
@@ -132,6 +154,27 @@ public func parseArguments(_ args: [String]) throws -> Arguments {
     }
     if result.source == .server, result.maxOutputTokens != nil {
         throw UsageError(message: "--max-output-tokens applies to --source apple only.")
+    }
+    if let instruction {
+        guard !modeGiven else {
+            throw UsageError(message: "--instruction cannot be combined with --mode.")
+        }
+        let custom = ParaphraseMode(
+            id: "custom", name: "Custom", instruction: instruction,
+            outputLanguage: rule ?? .keep)
+        switch custom.problem {
+        case .blankInstruction:
+            throw UsageError(message: "--instruction needs a text that is not blank.")
+        case .instructionTooLong:
+            throw UsageError(
+                message: "--instruction is longer than "
+                    + "\(ParaphraseMode.maxInstructionLength) characters.")
+        default:
+            break
+        }
+        result.mode = custom
+    } else if rule != nil {
+        throw UsageError(message: "--rule applies to --instruction only.")
     }
     return result
 }

@@ -81,7 +81,7 @@ public final class OnDeviceEngine: Sendable {
             throw .onDeviceUnavailable(reason)
         }
         let context = model.contextSize
-        let maxInput = ParaphraseLimits.maxInputTokens(contextTokens: context)
+        let maxInput = ParaphraseLimits.maxInputTokens(contextTokens: context, mode: mode)
         let input = try InputPreparation.prepare(text, maxInputTokens: maxInput)
         var limit = ParaphraseLimits.maxOutputTokens(
             estimatedInputTokens: input.estimatedTokens, contextTokens: context, mode: mode)

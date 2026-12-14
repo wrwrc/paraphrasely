@@ -1,5 +1,6 @@
 import AppKit
 import Observation
+import ParaphraseKit
 import ParaphraselyCore
 import SwiftUI
 
@@ -71,7 +72,9 @@ public final class PanelController: PanelPresenting {
         guard let panel, let hosting else { return }
         let size = fittingSize(of: hosting)
         let layout = PanelLayout(
-            size: size, tallest: PanelView.tallestHeight, anchor: anchor,
+            size: size,
+            tallest: PanelView.tallestHeight(for: model?.modes ?? ParaphraseMode.builtIns),
+            anchor: anchor,
             mouse: environment.mouseLocation(), screens: environment.screens())
         self.layout = layout
         panel.setFrame(layout.frame, display: false)

@@ -33,7 +33,7 @@ struct SettingsTests {
         settings.serverAddress = "https://example.com:9000"
         settings.modelName = "my-model"
         settings.hotkey = hotkey
-        settings.defaultMode = .fixGrammar
+        settings.defaultModeID = ParaphraseMode.fixGrammar.id
         settings.showChangesByDefault = true
 
         let fresh = AppSettings(defaults: defaults, preferredLanguages: ["en-US"])
@@ -215,7 +215,7 @@ struct SettingsTests {
     @Test func modeAndShowChangesAreStored() {
         let h = Harness()
         defer { h.cleanup() }
-        h.settingsModel.setDefaultMode(.casual)
+        h.settingsModel.setDefaultMode("casual")
         h.settingsModel.setShowChangesByDefault(true)
         let fresh = AppSettings(defaults: h.defaults, preferredLanguages: ["en-US"])
         #expect(fresh.defaultMode == .casual)
@@ -407,7 +407,7 @@ struct SettingsTests {
     @Test func translateDefaultModeRoundTrips() {
         let (defaults, name) = suite()
         defer { defaults.removePersistentDomain(forName: name) }
-        AppSettings(defaults: defaults, preferredLanguages: ["en-US"]).defaultMode = .translate
+        AppSettings(defaults: defaults, preferredLanguages: ["en-US"]).setDefaultModeID("translate")
         #expect(defaults.object(forKey: "defaultMode") as? String == "translate")
         #expect(
             AppSettings(defaults: defaults, preferredLanguages: ["en-US"]).defaultMode == .translate

@@ -1,6 +1,6 @@
 # Paraphrasely
 
-A macOS menu-bar app: select text in any app, press a global shortcut, and a model server already running on the Mac rewrites it in a floating panel; one click puts the rewrite back. `README.md` covers building, running, settings, signing and known limits: read it before changing behaviour a user can see, and change it in the same commit when that behaviour changes.
+A macOS menu-bar app: select text in any app, press a global shortcut, and a model server already running on the Mac, or Apple's on-device model, rewrites it in a floating panel; one click puts the rewrite back. `README.md` covers building, running, settings, signing and known limits: read it before changing behaviour a user can see, and change it in the same commit when that behaviour changes.
 
 ## Checking a change
 
@@ -44,10 +44,10 @@ Requests to Apple's on-device model do not touch the owner's server. Unit tests 
 
 ## Where a change goes
 
-- `Packages/ParaphraseKit`: everything about getting rewritten text out of a model: the OpenAI-compatible server (`ParaphraseEngine`) or Apple's on-device model (`OnDeviceEngine`), with the client, prompts, output cleaning and diff. Foundation, NaturalLanguage and FoundationModels only; FoundationModels sits behind `#available(macOS 27, *)` and is weak-linked, because the app's minimum stays macOS 14.
+- `Packages/ParaphraseKit`: everything about getting rewritten text out of a model: the OpenAI-compatible server (`ParaphraseEngine`) or Apple's on-device model (`OnDeviceEngine`), with the client, prompts, output cleaning and diff. A mode (`ParaphraseMode` in `Types.swift`: name, instruction, output language `keep`, `pair` or `free`) becomes a system prompt in one place, `PromptBuilder.systemPrompt`; the frame around the instruction is the app's. Foundation, NaturalLanguage and FoundationModels only; FoundationModels sits behind `#available(macOS 27, *)` and is weak-linked, because the app's minimum stays macOS 14.
 - `Packages/SelectionKit`: the hotkey, the Accessibility permission, reading and replacing the selection. AppKit and Carbon, no views.
-- `Sources/ParaphraselyCore`: the panel's state machine, settings, and the wording of every failure and status message (`Messages.swift`). No AppKit or SwiftUI, so all of it is tested without a window. Behaviour goes here.
-- `Sources/ParaphraselyUI`: SwiftUI views and AppKit windows, kept thin over Core.
+- `Sources/ParaphraselyCore`: the panel's state machine, settings, the person's mode list (`ModeList`, `ModesEditorModel`) and the wording of every failure and status message (`Messages.swift`). No AppKit or SwiftUI, so all of it is tested without a window. Behaviour goes here.
+- `Sources/ParaphraselyUI`: SwiftUI views and AppKit windows, kept thin over Core; the modes editor sheet is `ModesEditorView`.
 - `Resources/AppIcon.icon`: the app icon, an Icon Composer document that `scripts/bundle.sh` compiles. Edited by hand, three things cannot be guessed: every layer SVG is authored at 1024 × 1024 with a 1024 viewBox, because the image's own size sets its placement; unknown keys and missing image files are ignored silently, so a typo shows only in the render; a plain key beats its `-specializations` form. The menu-bar glyph is drawn separately, in code, in `Sources/ParaphraselyUI/MenuBarIcon.swift`, so a change to the mark is made in both places.
 - `Packages/PropertyKit`: the property-test engine. Test targets only depend on it, and it builds without the test flags, so it stays free of `import Testing`.
 
@@ -58,7 +58,7 @@ Requests to Apple's on-device model do not touch the owner's server. Unit tests 
 - The Apple source needs macOS 27: the cut-off rule needs the output token count and the typed errors, which are macOS 27 in the SDK.
 - Tests use Swift Testing (`import Testing`): `scripts/test.sh` counts tests from its summary line, so an XCTest case would go uncounted.
 - `swift format` owns the style, through `.swift-format` at the root: 100 columns, four-space indentation. It leaves comments and string literals unwrapped, so bring those inside 100 columns by hand.
-- Product rules pinned by tests: password fields are never read; text goes only to the chosen source: the configured server, or Apple's on-device model; the system permission prompt appears only from the onboarding button; a cut-off result is never offered for Replace; a selection captured by ⌘C is replaced by ⌘V; a rewrite that changes nothing gives the selection back exactly; the cleaned result is the same however the stream is cut into chunks. A change that needs one of those tests rewritten is a product decision: raise it with the owner.
+- Product rules pinned by tests: password fields are never read; text goes only to the chosen source: the configured server, or Apple's on-device model; the system permission prompt appears only from the onboarding button; a cut-off result is never offered for Replace; a selection captured by ⌘C is replaced by ⌘V; a rewrite that changes nothing gives the selection back exactly; the seven default modes build the same prompts byte for byte (`DefaultPromptsCharacterizationTests`); `modes` in `UserDefaults` holds only what the person changed, and data that cannot be read gives the defaults; the cleaned result is the same however the stream is cut into chunks. A change that needs one of those tests rewritten is a product decision: raise it with the owner.
 
 ## Building the app the owner runs
 

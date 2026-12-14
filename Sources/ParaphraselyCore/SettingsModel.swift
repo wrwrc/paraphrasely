@@ -8,6 +8,8 @@ import SelectionKit
 public final class SettingsModel {
     /// The stored preferences.
     public let settings: AppSettings
+    /// The editor the settings window's modes section binds to.
+    public let modesEditor: ModesEditorModel
     /// What the global hotkey does; ignored while a shortcut is being recorded.
     @ObservationIgnored public var onHotkey: @MainActor () -> Void
 
@@ -51,6 +53,7 @@ public final class SettingsModel {
         onHotkey: @escaping @MainActor () -> Void = {}
     ) {
         self.settings = settings
+        self.modesEditor = ModesEditorModel(settings: settings)
         self.engine = engine
         self.onDevice = onDevice
         self.registrar = registrar
@@ -153,11 +156,11 @@ public final class SettingsModel {
     }
 
     /// Sets the mode a new capture starts with.
-    public func setDefaultMode(_ mode: ParaphraseMode) {
-        settings.defaultMode = mode
+    public func setDefaultMode(_ id: String) {
+        settings.setDefaultModeID(id)
     }
 
-    /// Sets the language Translate mode pairs with English; the next request uses it.
+    /// Sets the language a pair mode (Translate) pairs with English; the next request uses it.
     public func setTranslationLanguage(_ language: TranslationLanguage) {
         settings.translationLanguage = language
         if settings.modelSource == .apple { refreshOnDevice() }

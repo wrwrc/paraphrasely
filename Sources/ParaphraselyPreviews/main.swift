@@ -89,6 +89,31 @@ func run() throws {
         try render(PanelView(model: model), name: name, backdrop: .desktop)
     }
 
+    let oneFixture = FixtureDefaults()
+    defer { oneFixture.tearDown() }
+    try render(
+        PanelView(
+            model: PanelModel.fixture(
+                state: Fixtures.state(
+                    original: Fixtures.englishOriginal, result: Fixtures.englishRevised,
+                    phase: .done),
+                settings: ModesFixtures.one(oneFixture))),
+        name: "panel-modes-one", backdrop: .desktop)
+
+    let manyFixture = FixtureDefaults()
+    defer { manyFixture.tearDown() }
+    let many = ModesFixtures.twelve(manyFixture)
+    try render(
+        PanelView(
+            model: PanelModel.fixture(
+                state: Fixtures.state(
+                    original: Fixtures.englishOriginal, result: Fixtures.englishRevised,
+                    phase: .done, mode: many.modes[8]),
+                settings: many)),
+        name: "panel-modes-many", backdrop: .desktop)
+
+    try renderModesEditors()
+
     let gemma = ServerModel(id: "gemma-4-12B-it-qat-OptiQ-4bit")
     let local = SettingsModel(
         settings: fixture.settings(), engine: FixtureEngine(), onDevice: FixtureOnDevice(),
@@ -143,6 +168,44 @@ func run() throws {
         OnboardingView(
             status: AccessibilityStatus(check: { false }), hotkey: "⌃⌥P", onClose: {}),
         name: "onboarding", backdrop: .window)
+}
+
+/// The modes sheet in the four states the owner meets: built-in, edited built-in, own mode
+/// with a free rule, and a blank name that was rejected.
+@MainActor
+func renderModesEditors() throws {
+    var suites: [FixtureDefaults] = []
+    defer { for suite in suites { suite.tearDown() } }
+    func editor(_ prepare: (ModesEditorModel) -> Void) -> ModesEditorView {
+        let defaults = FixtureDefaults()
+        suites.append(defaults)
+        let model = ModesEditorModel(settings: defaults.settings())
+        prepare(model)
+        return ModesEditorView(model: model)
+    }
+    try render(editor { $0.select("formal") }, name: "modes-editor-builtin", backdrop: .window)
+    try render(
+        editor {
+            $0.select("formal")
+            $0.setInstruction("Rewrite the text in a formal register, as for a client.")
+        }, name: "modes-editor-modified", backdrop: .window)
+    try render(
+        editor {
+            $0.add()
+            $0.setName("Reply in French")
+            $0.setInstruction("Write the text as a short reply in French.")
+            $0.setOutputLanguage(.free)
+        }, name: "modes-editor-custom", backdrop: .window)
+    try render(
+        editor {
+            $0.select("formal")
+            $0.setName("   ")
+        }, name: "modes-editor-blank", backdrop: .window)
+    try render(
+        editor {
+            $0.select("formal")
+            $0.setInstruction("")
+        }, name: "modes-editor-instruction-problem", backdrop: .window)
 }
 
 do {

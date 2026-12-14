@@ -48,6 +48,81 @@ func unknownLanguageListsTheValidTags(tag: String) {
     #expect(usageText.contains("zh-Hant-TW"))
 }
 
+// MARK: Custom instruction
+
+@Test func instructionBuildsACustomKeepMode() throws {
+    let arguments = try parseArguments(["--instruction", "Make it rhyme.", "hello"])
+    #expect(
+        arguments.mode
+            == ParaphraseMode(
+                id: "custom", name: "Custom", instruction: "Make it rhyme.",
+                outputLanguage: .keep))
+    #expect(arguments.text == "hello")
+}
+
+@Test(arguments: ParaphraseMode.OutputLanguage.allCases)
+func ruleSetsTheOutputLanguage(rule: ParaphraseMode.OutputLanguage) throws {
+    let arguments = try parseArguments(["--rule", rule.rawValue, "--instruction", "Do it."])
+    #expect(arguments.mode.outputLanguage == rule)
+    #expect(arguments.mode.instruction == "Do it.")
+}
+
+@Test func languageAndInstructionWithPairParse() throws {
+    let arguments = try parseArguments(
+        ["--instruction", "Into {language}.", "--rule", "pair", "--language", "ja"])
+    #expect(arguments.mode.outputLanguage == .pair)
+    #expect(arguments.language == .japanese)
+}
+
+@Test func instructionCannotCombineWithMode() {
+    for args in [
+        ["--mode", "formal", "--instruction", "x"], ["--instruction", "x", "--mode", "formal"],
+    ] {
+        #expect(throws: UsageError.self) { try parseArguments(args) }
+    }
+}
+
+@Test(arguments: ["", "  ", "\n"])
+func aBlankInstructionIsRefused(raw: String) {
+    #expect(throws: UsageError.self) { try parseArguments(["--instruction", raw]) }
+}
+
+@Test func instructionLengthIsCapped() throws {
+    let atCap = String(repeating: "a", count: ParaphraseMode.maxInstructionLength)
+    #expect(try parseArguments(["--instruction", atCap]).mode.instruction == atCap)
+    #expect(throws: UsageError.self) { try parseArguments(["--instruction", atCap + "a"]) }
+}
+
+@Test func ruleNeedsAnInstruction() {
+    #expect(throws: UsageError.self) { try parseArguments(["--rule", "free"]) }
+    #expect(throws: UsageError.self) {
+        try parseArguments(["--mode", "formal", "--rule", "keep"])
+    }
+}
+
+@Test(arguments: ["Keep", "translate", "", "pair "])
+func unknownRuleListsTheThree(raw: String) {
+    do {
+        _ = try parseArguments(["--instruction", "x", "--rule", raw])
+        Issue.record("\"\(raw)\" was accepted")
+    } catch let error as UsageError {
+        #expect(error.message.contains("keep, pair, free"))
+    } catch {
+        Issue.record("unexpected error \(error)")
+    }
+}
+
+@Test func instructionAndRuleNeedValues() {
+    #expect(throws: UsageError.self) { try parseArguments(["--instruction"]) }
+    #expect(throws: UsageError.self) { try parseArguments(["--instruction", "x", "--rule"]) }
+}
+
+@Test func usageDescribesInstructionAndRule() {
+    #expect(usageText.contains("--instruction <text>"))
+    #expect(usageText.contains("--rule <rule>"))
+    #expect(usageText.contains("keep (default)"))
+}
+
 // MARK: Source
 
 @Test func sourceDefaultsToTheServer() throws {

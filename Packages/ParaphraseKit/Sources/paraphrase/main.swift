@@ -57,8 +57,8 @@ func stream(
     let total = clock.now - start
     if Task.isCancelled { throw ParaphraseError.cancelled }
     if isatty(STDOUT_FILENO) != 0 && !result.hasSuffix("\n") { writeStdout("\n") }
-    if arguments.diff && arguments.mode == .translate {
-        writeStderr("note: --diff is skipped in translate mode.\n")
+    if arguments.diff && arguments.mode.outputLanguage == .pair {
+        writeStderr("note: --diff is skipped for a translating mode.\n")
     } else if arguments.diff {
         let separated = result.hasSuffix("\n") || isatty(STDOUT_FILENO) != 0
         writeStdout((separated ? "" : "\n") + "--- diff ---\n")
@@ -108,7 +108,7 @@ func executeApple(_ arguments: Arguments) async throws -> Int32 {
     writeStderr("model: Apple on-device (context \(engine.contextTokens))\n")
     let language =
         arguments.language ?? TranslationLanguage.preferred(from: Locale.preferredLanguages)
-    if arguments.mode == .translate && !engine.supports(language) {
+    if arguments.mode.outputLanguage == .pair && !engine.supports(language) {
         let name = Locale(identifier: "en").localizedString(forLanguageCode: language.rawValue)
         writeStderr(
             "note: Apple's model does not list \(name ?? language.rawValue); trying anyway.\n")

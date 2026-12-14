@@ -101,7 +101,7 @@ struct PanelModelTests {
     @Test func captureStartsWithDefaultMode() async {
         let h = Harness()
         defer { h.cleanup() }
-        h.settings.defaultMode = .shorter
+        h.settings.defaultModeID = ParaphraseMode.shorter.id
         await h.press()
         #expect(h.engine.streams[0].mode == .shorter)
         #expect(h.model.state.mode == .shorter)
@@ -533,7 +533,7 @@ struct PanelModelTests {
     @Test func translateRequestCarriesTheSettingsLanguage() async {
         let h = Harness()
         defer { h.cleanup() }
-        h.settings.defaultMode = .translate
+        h.settings.defaultModeID = ParaphraseMode.translate.id
         await h.press()
         #expect(h.engine.streams[0].mode == .translate)
         #expect(h.engine.streams[0].translationLanguage == .traditionalChinese)
@@ -542,7 +542,7 @@ struct PanelModelTests {
     @Test func aLanguageChangeAppliesToTheNextRequestOfTheSameModel() async {
         let h = Harness()
         defer { h.cleanup() }
-        h.settings.defaultMode = .translate
+        h.settings.defaultModeID = ParaphraseMode.translate.id
         await h.press()
         h.engine.streams[0].yield("x")
         h.engine.streams[0].finish()
@@ -564,7 +564,7 @@ struct PanelModelTests {
         let h = Harness(preferredLanguages: ["ja-JP"])
         defer { h.cleanup() }
         h.settingsModel.setTranslationLanguage(.german)
-        h.settings.defaultMode = .translate
+        h.settings.defaultModeID = ParaphraseMode.translate.id
         await h.press()
         #expect(h.engine.streams[0].translationLanguage == .german)
     }
@@ -572,7 +572,7 @@ struct PanelModelTests {
     @Test func emptyComposeInTranslateSaysThereIsNothingToTranslate() async {
         let h = Harness(capture: .failure(.nothingSelected))
         defer { h.cleanup() }
-        h.settings.defaultMode = .translate
+        h.settings.defaultModeID = ParaphraseMode.translate.id
         await h.press()
         h.model.paraphraseCompose()
         guard case .failed(let issue) = h.model.state.phase else {
@@ -586,7 +586,7 @@ struct PanelModelTests {
         let h = Harness()
         defer { h.cleanup() }
         h.settings.showChangesByDefault = true
-        h.settings.defaultMode = .translate
+        h.settings.defaultModeID = ParaphraseMode.translate.id
         await h.press()
         h.engine.streams[0].yield("Hallo Welt.")
         h.engine.streams[0].finish()

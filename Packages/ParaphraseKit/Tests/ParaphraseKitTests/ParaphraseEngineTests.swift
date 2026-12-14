@@ -383,3 +383,22 @@ private func finishChunk(_ reason: String) -> Data {
         stub.engine().paraphrase("  can we move it?\n", translationLanguage: .french))
     #expect(text == "  Could we move it?\n")
 }
+
+@Test func aLongCustomInstructionLowersTheInputLimit() async throws {
+    let stub = stub()
+    let instruction = String(repeating: "a", count: ParaphraseMode.maxInstructionLength)
+    let mode = ParaphraseMode(id: "c", name: "C", instruction: instruction, outputLanguage: .keep)
+    let lowered = ParaphraseLimits.maxInputTokens(contextTokens: 16384, mode: mode)
+    #expect(lowered < ParaphraseLimits.maxInputTokens(contextTokens: 16384))
+    #expect(try await stub.engine().maxInputTokens(mode: mode) == lowered)
+    #expect(try await stub.engine().maxInputTokens() == 5228)
+    // Fits a built-in's limit, not this one's.
+    let text = String(repeating: "b", count: (lowered + 20) * 3)
+    let estimate = ParaphraseEngine.estimatedTokens(for: text)
+    #expect(estimate <= ParaphraseLimits.maxInputTokens(contextTokens: 16384))
+    let engine = stub.engine()
+    await #expect(throws: ParaphraseError.inputTooLong(estimatedTokens: estimate, limit: lowered)) {
+        try await collect(engine.paraphrase(text, mode: mode, translationLanguage: .french))
+    }
+    #expect(stub.chatRequests == 0)
+}

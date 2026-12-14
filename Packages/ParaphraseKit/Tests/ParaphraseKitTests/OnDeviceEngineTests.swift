@@ -397,3 +397,20 @@ private func waitUntil(_ condition: () -> Bool) async throws {
         try await Task.sleep(for: .milliseconds(10))
     }
 }
+
+@Test func onDeviceLongInstructionLowersTheInputLimit() async {
+    let model = FakeOnDeviceModel()
+    model.contextSize = 2000
+    let instruction = String(repeating: "a", count: ParaphraseMode.maxInstructionLength)
+    let mode = ParaphraseMode(
+        id: "c", name: "C", instruction: instruction, outputLanguage: .free)
+    // Fits with a built-in's overhead, not with this one's.
+    let text = String(repeating: "b", count: 1200)
+    let limit = ParaphraseLimits.maxInputTokens(contextTokens: 2000, mode: mode)
+    let estimate = InputPreparation.estimateTokens(text)
+    #expect(estimate <= ParaphraseLimits.maxInputTokens(contextTokens: 2000))
+    #expect(estimate > limit)
+    let result = await run(model, text, mode: mode)
+    #expect(result.failure == .inputTooLong(estimatedTokens: estimate, limit: limit))
+    #expect(model.requests.isEmpty)
+}

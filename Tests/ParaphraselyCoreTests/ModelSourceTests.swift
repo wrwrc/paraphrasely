@@ -87,7 +87,7 @@ struct ModelSourceRoutingTests {
         defer { h.cleanup() }
         h.settings.modelSource = .apple
         h.settings.translationLanguage = .german
-        h.settings.defaultMode = .formal
+        h.settings.defaultModeID = ParaphraseMode.formal.id
         await h.press()
 
         #expect(h.engine.streams.isEmpty)
@@ -101,7 +101,7 @@ struct ModelSourceRoutingTests {
         let h = Harness(capture: .success(makeCapture(text: "Some words.")))
         defer { h.cleanup() }
         h.settings.translationLanguage = .german
-        h.settings.defaultMode = .formal
+        h.settings.defaultModeID = ParaphraseMode.formal.id
         await h.press()
 
         #expect(h.onDevice.streams.isEmpty)

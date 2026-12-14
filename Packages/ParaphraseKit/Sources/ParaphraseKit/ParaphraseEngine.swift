@@ -78,9 +78,11 @@ public actor ParaphraseEngine {
         return model
     }
 
-    /// The longest input the resolved model accepts, in estimated tokens.
-    public func maxInputTokens() async throws(ParaphraseError) -> Int {
-        Self.maxInput(for: try await resolvedModel())
+    /// The longest input the resolved model accepts for `mode`, in estimated tokens.
+    public func maxInputTokens(
+        mode: ParaphraseMode = .rephrase
+    ) async throws(ParaphraseError) -> Int {
+        Self.maxInput(for: try await resolvedModel(), mode: mode)
     }
 
     /// The token estimate the engine uses for `text`, so the UI can warn before sending.
@@ -122,7 +124,8 @@ public actor ParaphraseEngine {
         _ = try InputPreparation.prepare(text, maxInputTokens: .max)
         let model = try await resolvedModel()
         let context = model.contextTokens ?? ParaphraseLimits.defaultContextTokens
-        let input = try InputPreparation.prepare(text, maxInputTokens: Self.maxInput(for: model))
+        let input = try InputPreparation.prepare(
+            text, maxInputTokens: Self.maxInput(for: model, mode: mode))
         let estimate = input.estimatedTokens
         let maxTokens = ParaphraseLimits.maxOutputTokens(
             estimatedInputTokens: estimate, contextTokens: context, mode: mode)
@@ -168,9 +171,10 @@ public actor ParaphraseEngine {
         OpenAIClient(baseURL: configuration.baseURL, session: session)
     }
 
-    private static func maxInput(for model: ServerModel) -> Int {
+    private static func maxInput(for model: ServerModel, mode: ParaphraseMode) -> Int {
         ParaphraseLimits.maxInputTokens(
-            contextTokens: model.contextTokens ?? ParaphraseLimits.defaultContextTokens)
+            contextTokens: model.contextTokens ?? ParaphraseLimits.defaultContextTokens,
+            mode: mode)
     }
 
     private func resolve(_ configuration: ServerConfiguration) async throws(ParaphraseError)

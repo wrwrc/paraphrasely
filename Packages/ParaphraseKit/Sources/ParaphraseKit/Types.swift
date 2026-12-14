@@ -1,27 +1,114 @@
 import Foundation
 
-/// The kind of rewrite asked for. Each mode has its own prompt.
-public enum ParaphraseMode: String, CaseIterable, Sendable, Codable {
-    case rephrase
-    case formal
-    case casual
-    case shorter
-    case longer
-    case fixGrammar = "fix-grammar"
-    case translate
-
-    /// A short label for menus and buttons.
-    public var displayName: String {
-        switch self {
-        case .rephrase: "Rephrase"
-        case .formal: "Formal"
-        case .casual: "Casual"
-        case .shorter: "Shorter"
-        case .longer: "Longer"
-        case .fixGrammar: "Fix grammar"
-        case .translate: "Translate"
-        }
+/// A kind of rewrite: its chip label, the instruction its prompt carries, and the language the
+/// result is in.
+public struct ParaphraseMode: Sendable, Hashable, Identifiable {
+    /// Which language the result is in, and so which frame the prompt uses.
+    public enum OutputLanguage: String, Sendable, Hashable, Codable, CaseIterable {
+        /// The result is in the language of the text: the rewriting frame.
+        case keep
+        /// The text goes between English and the translation language: the translation frame.
+        case pair
+        /// The instruction says what language the result is in: a frame with no language or
+        /// structure rule.
+        case free
     }
+
+    /// What is wrong with a mode, the first problem found.
+    public enum Problem: Sendable, Equatable {
+        case blankName
+        case nameTooLong
+        case blankInstruction
+        case instructionTooLong
+    }
+
+    /// The text in an instruction that stands for the translation language in a `pair` mode.
+    public static let languageToken = "{language}"
+    /// The longest name, in characters, counted on the trimmed text.
+    public static let maxNameLength = 30
+    /// The longest instruction, in characters, counted on the trimmed text.
+    public static let maxInstructionLength = 1000
+
+    public var id: String
+    /// A short label for menus and buttons.
+    public var name: String
+    public var instruction: String
+    public var outputLanguage: OutputLanguage
+
+    public init(id: String, name: String, instruction: String, outputLanguage: OutputLanguage) {
+        self.id = id
+        self.name = name
+        self.instruction = instruction
+        self.outputLanguage = outputLanguage
+    }
+
+    /// The first problem with the name or the instruction, checked after trimming whitespace and
+    /// newlines; nil when the mode is valid.
+    public var problem: Problem? {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let instruction = instruction.trimmingCharacters(in: .whitespacesAndNewlines)
+        if name.isEmpty { return .blankName }
+        if name.count > Self.maxNameLength { return .nameTooLong }
+        if instruction.isEmpty { return .blankInstruction }
+        if instruction.count > Self.maxInstructionLength { return .instructionTooLong }
+        return nil
+    }
+
+    /// The built-in mode with this id, or nil.
+    public static func builtIn(id: String) -> ParaphraseMode? {
+        builtIns.first { $0.id == id }
+    }
+
+    /// The built-in mode with this id, or nil. Kept so callers written for the old enum compile.
+    public init?(rawValue: String) {
+        guard let mode = Self.builtIn(id: rawValue) else { return nil }
+        self = mode
+    }
+
+    /// The mode's id. Kept so callers written for the old enum compile.
+    public var rawValue: String { id }
+
+    public static let rephrase = ParaphraseMode(
+        id: "rephrase", name: "Rephrase",
+        instruction: "Rephrase the text: say the same thing in different words, with the same "
+            + "tone and about the same length.",
+        outputLanguage: .keep)
+    public static let formal = ParaphraseMode(
+        id: "formal", name: "Formal",
+        instruction: "Rewrite the text in a formal, professional tone, suitable for business or "
+            + "academic writing. Avoid slang and contractions.",
+        outputLanguage: .keep)
+    public static let casual = ParaphraseMode(
+        id: "casual", name: "Casual",
+        instruction: "Rewrite the text in a casual, friendly, conversational tone, as one would "
+            + "write to a friend.",
+        outputLanguage: .keep)
+    public static let shorter = ParaphraseMode(
+        id: "shorter", name: "Shorter",
+        instruction: "Make the text noticeably shorter and more concise. Keep every key point; "
+            + "cut filler and repetition.",
+        outputLanguage: .keep)
+    public static let longer = ParaphraseMode(
+        id: "longer", name: "Longer",
+        instruction: "Expand the text naturally with more detail and fuller phrasing. Do not "
+            + "add any new facts, claims or examples.",
+        outputLanguage: .keep)
+    public static let fixGrammar = ParaphraseMode(
+        id: "fix-grammar", name: "Fix grammar",
+        instruction: "Correct grammar, spelling and punctuation only. Change nothing else: keep "
+            + "the wording, tone and length. If the text is already correct, return it "
+            + "unchanged.",
+        outputLanguage: .keep)
+    public static let translate = ParaphraseMode(
+        id: "translate", name: "Translate",
+        instruction: "Translate the text into \(languageToken), keeping its meaning, tone and "
+            + "register.",
+        outputLanguage: .pair)
+
+    /// The seven built-in modes, in the order the app lists them.
+    public static let builtIns: [ParaphraseMode] = [
+        .rephrase, .formal, .casual, .shorter, .longer, .fixGrammar, .translate,
+    ]
 }
 
 /// Sampling settings sent with each request. A non-zero temperature and a fresh random seed per
@@ -91,6 +178,21 @@ public enum ParaphraseLimits {
     public static let defaultContextTokens = 8192
     /// Tokens kept for the system prompt and the message framing.
     public static let promptOverheadTokens = 700
+    /// The share of `promptOverheadTokens` a mode's instruction may use. Every built-in's is
+    /// well under it; a longer one raises the overhead.
+    public static let instructionAllowanceTokens = 100
+
+    /// The prompt overhead for `mode`: `promptOverheadTokens`, plus what the instruction costs
+    /// beyond its allowance. In a `pair` mode the longest language name stands for the token.
+    public static func promptOverheadTokens(for mode: ParaphraseMode) -> Int {
+        let longest =
+            (TranslationLanguage.allCases.map(\.englishName) + ["English"])
+            .max { $0.count < $1.count } ?? "English"
+        let instruction = mode.instruction.replacingOccurrences(
+            of: ParaphraseMode.languageToken, with: longest)
+        let estimate = InputPreparation.estimateTokens(instruction)
+        return promptOverheadTokens + max(0, estimate - instructionAllowanceTokens)
+    }
 
     /// The longest input accepted, in estimated tokens, for a model with the given context: the
     /// context left after the prompt, split so the output can be up to twice the input (Longer).
@@ -98,16 +200,24 @@ public enum ParaphraseLimits {
         max(0, (contextTokens - promptOverheadTokens) / 3)
     }
 
+    /// `maxInputTokens(contextTokens:)` for a request in `mode`, whose instruction may be long.
+    public static func maxInputTokens(contextTokens: Int, mode: ParaphraseMode) -> Int {
+        max(0, (contextTokens - promptOverheadTokens(for: mode)) / 3)
+    }
+
     /// The output limit for a request, in tokens: room for the answer in the context left after
     /// the prompt and the input, capped at what the mode is likely to need. A translation can
-    /// cost several real tokens per estimated one (English into Thai, Hindi or Chinese), so
-    /// Translate mode gets a larger share of the room.
+    /// cost several real tokens per estimated one (English into Thai, Hindi or Chinese), so a
+    /// mode whose result may be in another language (`pair`, and `free`, whose instruction may
+    /// translate) gets a larger share of the room.
     public static func maxOutputTokens(
         estimatedInputTokens estimate: Int, contextTokens: Int, mode: ParaphraseMode
     ) -> Int {
         let wanted =
-            mode == .translate ? max(512, estimate * 4 + 256) : max(256, estimate * 3 + 128)
-        return max(64, min(contextTokens - promptOverheadTokens - estimate, wanted))
+            mode.outputLanguage != .keep
+            ? max(512, estimate * 4 + 256) : max(256, estimate * 3 + 128)
+        let room = contextTokens - promptOverheadTokens(for: mode) - estimate
+        return max(64, min(room, wanted))
     }
 }
 
