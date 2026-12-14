@@ -15,6 +15,8 @@ enum ModeOp: Sendable {
     case reset(index: Int)
     case restore
     case setDefault(index: Int)
+    /// Any indices; the body maps `from` into the list and `to` into `0...count`.
+    case move(from: Int, to: Int)
 
     private static let letters = Gen<Character>.element(of: Array("abc xyz"))
 
@@ -55,6 +57,12 @@ enum ModeOp: Sendable {
             (2, index.map { .reset(index: $0) }),
             (1, .constant(.restore)),
             (3, index.map { .setDefault(index: $0) }),
+            (
+                4,
+                zip(Gen<Int>.int(in: 0...30), Gen<Int>.int(in: 0...30)).map {
+                    .move(from: $0, to: $1)
+                }
+            ),
         ])
     }()
 
@@ -94,6 +102,21 @@ struct ModesPropertyTests {
                     settings.restoreDefaultModes()
                 case .setDefault(let index):
                     settings.setDefaultModeID(modes[index % modes.count].id)
+                case .move(let from, let to):
+                    let defaultID = settings.defaultModeID
+                    settings.moveModes(
+                        fromOffsets: IndexSet(integer: from % modes.count),
+                        toOffset: to % (modes.count + 1))
+                    try ensureEqual(
+                        settings.modes.map(\.id).sorted(), modes.map(\.id).sorted(),
+                        "a move changed which modes there are at step \(step)")
+                    for mode in settings.modes {
+                        try ensureEqual(
+                            modes.first { $0.id == mode.id }, mode,
+                            "a move changed a mode at step \(step)")
+                    }
+                    try ensureEqual(
+                        settings.defaultModeID, defaultID, "a move changed the default id")
                 }
                 try ensure(!settings.modes.isEmpty, "no modes after step \(step): \(op)")
                 for mode in settings.modes {

@@ -493,6 +493,235 @@ struct ModeListTests {
         #expect(editor.nameProblem == nil && editor.instructionProblem == nil)
     }
 
+    // MARK: Order
+
+    private func ids(_ list: ModeList) -> [String] { list.modes.map(\.id) }
+
+    private let defaultIDs = [
+        "rephrase", "formal", "casual", "shorter", "longer", "fix-grammar", "translate",
+    ]
+
+    @Test func moveUpDownFirstToLastLastToFirst() {
+        var list = ModeList()
+        list.move(fromOffsets: IndexSet(integer: 2), toOffset: 1)
+        #expect(ids(list) == ["rephrase", "casual", "formal"] + defaultIDs.dropFirst(3))
+        list = ModeList()
+        list.move(fromOffsets: IndexSet(integer: 2), toOffset: 4)
+        #expect(
+            ids(list) == [
+                "rephrase", "formal", "shorter", "casual", "longer", "fix-grammar", "translate",
+            ])
+        list = ModeList()
+        list.move(fromOffsets: IndexSet(integer: 0), toOffset: 7)
+        #expect(ids(list) == Array(defaultIDs.dropFirst()) + ["rephrase"])
+        list = ModeList()
+        list.move(fromOffsets: IndexSet(integer: 6), toOffset: 0)
+        #expect(ids(list) == ["translate"] + defaultIDs.dropLast())
+        list = ModeList()
+        list.move(fromOffsets: IndexSet([0, 1]), toOffset: 4)
+        #expect(
+            ids(list) == [
+                "casual", "shorter", "rephrase", "formal", "longer", "fix-grammar", "translate",
+            ])
+    }
+
+    @Test func aMoveToTheSamePlaceStoresNothing() {
+        var list = ModeList()
+        list.move(fromOffsets: IndexSet(integer: 2), toOffset: 2)
+        list.move(fromOffsets: IndexSet(integer: 2), toOffset: 3)
+        list.move(fromOffsets: IndexSet(integer: 40), toOffset: 0)
+        #expect(list == .defaults)
+        #expect(list.encoded() == nil)
+    }
+
+    @Test func movingBackIntoTheDefaultOrderRemovesTheOrder() {
+        var list = ModeList()
+        list.move(fromOffsets: IndexSet(integer: 3), toOffset: 0)
+        #expect(text(list.encoded()).contains(#""order":["#))
+        list.move(fromOffsets: IndexSet(integer: 0), toOffset: 4)
+        #expect(list == .defaults)
+        #expect(list.encoded() == nil)
+        list.update(id: "formal", name: "F", instruction: "x", outputLanguage: .keep)
+        list.move(fromOffsets: IndexSet(integer: 3), toOffset: 0)
+        list.move(fromOffsets: IndexSet(integer: 0), toOffset: 4)
+        #expect(!text(list.encoded()).contains("order"))
+        #expect(list.encoded() != nil)
+    }
+
+    @Test func storedJSONFromBeforeReadsAndWritesBackTheSame() {
+        var list = ModeList()
+        list.delete(id: "casual")
+        list.update(
+            id: "formal", name: "Formal", instruction: "Rewrite it formally.",
+            outputLanguage: .keep)
+        list.add(id: "6F0E")
+        list.update(
+            id: "6F0E", name: "Bullets", instruction: "Turn the text into a bulleted list.",
+            outputLanguage: .free)
+        let literal =
+            #"{"builtIns":{"casual":{"deleted":true},"formal":{"instruction":"#
+            + #""Rewrite it formally."}},"custom":[{"id":"6F0E","instruction":"#
+            + #""Turn the text into a bulleted list.","name":"Bullets","#
+            + #""outputLanguage":"free"}],"version":1}"#
+        let read = ModeList(data: Data(literal.utf8))
+        #expect(read == list)
+        #expect(
+            ids(read) == [
+                "rephrase", "formal", "shorter", "longer", "fix-grammar", "translate", "6F0E",
+            ])
+        #expect(text(read.encoded()) == literal)
+    }
+
+    @Test func theStoredJSONWithAnOrderIsExact() {
+        var list = ModeList()
+        list.add(id: "own")
+        list.move(fromOffsets: IndexSet(integer: 7), toOffset: 0)
+        list.move(fromOffsets: IndexSet(integer: 7), toOffset: 2)
+        let literal =
+            #"{"builtIns":{},"custom":[{"id":"own","instruction":"#
+            + #""Rewrite the text so that it is clearer and easier to read.","name":"New mode","#
+            + #""outputLanguage":"keep"}],"order":["own","rephrase","translate","formal","casual","#
+            + #""shorter","longer","fix-grammar"],"version":1}"#
+        #expect(text(list.encoded()) == literal)
+        #expect(ModeList(data: Data(literal.utf8)) == list)
+    }
+
+    @Test func theOrderIsReadForgivingly() {
+        func read(_ order: String) -> [String] {
+            let json =
+                #"{"version":1,"builtIns":{"casual":{"deleted":true}},"custom":[],"order":"# + order
+                + "}"
+            return ids(ModeList(data: Data(json.utf8)))
+        }
+        // an id that names no mode (and a deleted built-in) is ignored
+        #expect(
+            read(#"["translate","ghost","casual","rephrase"]"#)
+                == ["translate", "rephrase", "formal", "shorter", "longer", "fix-grammar"])
+        // a repeated id counts once
+        #expect(
+            read(#"["formal","formal","rephrase"]"#)
+                == ["formal", "rephrase", "shorter", "longer", "fix-grammar", "translate"])
+        // a mode missing from the order goes after the listed ones, in the default order
+        #expect(
+            read(#"["translate","longer"]"#)
+                == ["translate", "longer", "rephrase", "formal", "shorter", "fix-grammar"])
+        // the default order, written out, is the default order
+        #expect(
+            read(#"["rephrase","formal","shorter","longer","fix-grammar","translate"]"#)
+                == ["rephrase", "formal", "shorter", "longer", "fix-grammar", "translate"])
+        #expect(
+            read("[]") == ["rephrase", "formal", "shorter", "longer", "fix-grammar", "translate"])
+        // an order that is not an array of strings is ignored and the rest is kept
+        for bad in ["5", #""text""#, "[1,2]", #"{"a":1}"#, "null"] {
+            #expect(
+                read(bad) == [
+                    "rephrase", "formal", "shorter", "longer", "fix-grammar", "translate",
+                ], "\(bad)")
+        }
+    }
+
+    @Test func aMoveChangesNoFieldAndKeepsTheDefault() {
+        let (defaults, name) = suite()
+        defer { defaults.removePersistentDomain(forName: name) }
+        let settings = settings(defaults)
+        settings.updateMode(id: "formal", name: "F", instruction: "x", outputLanguage: .free)
+        settings.setDefaultModeID("formal")
+        let before = Dictionary(uniqueKeysWithValues: settings.modes.map { ($0.id, $0) })
+        settings.moveModes(fromOffsets: IndexSet(integer: 1), toOffset: 7)
+        #expect(settings.modes.last?.id == "formal")
+        #expect(settings.defaultModeID == "formal")
+        for mode in settings.modes { #expect(before[mode.id] == mode) }
+        #expect(self.settings(defaults).modes == settings.modes)
+    }
+
+    @Test func restorePutsTheDefaultOrderBackAndRemovesTheKey() {
+        let (defaults, name) = suite()
+        defer { defaults.removePersistentDomain(forName: name) }
+        let settings = settings(defaults)
+        settings.moveModes(fromOffsets: IndexSet(integer: 6), toOffset: 0)
+        #expect(defaults.data(forKey: "modes") != nil)
+        settings.restoreDefaultModes()
+        #expect(settings.modes == ParaphraseMode.builtIns)
+        #expect(defaults.object(forKey: "modes") == nil)
+    }
+
+    @Test func addDeleteAndResetAfterAReorder() {
+        var list = ModeList()
+        list.move(fromOffsets: IndexSet(integer: 6), toOffset: 0)
+        let a = list.add(id: "a")
+        #expect(ids(list) == ["translate"] + defaultIDs.dropLast() + ["a"])
+        list.delete(id: "formal")
+        #expect(
+            ids(list) == [
+                "translate", "rephrase", "casual", "shorter", "longer", "fix-grammar", "a",
+            ])
+        list.update(id: "casual", name: "C", instruction: "x", outputLanguage: .keep)
+        list.reset(id: "casual")
+        #expect(
+            ids(list) == [
+                "translate", "rephrase", "casual", "shorter", "longer", "fix-grammar", a.id,
+            ])
+        list.add(id: "b")
+        list.move(fromOffsets: IndexSet(integer: 7), toOffset: 0)
+        #expect(ids(list).first == "b")
+        #expect(ids(list).suffix(2) == ["fix-grammar", "a"])
+        #expect(ModeList(data: list.encoded()) == list)
+    }
+
+    @Test func theEditorMovesTheSelectedMode() {
+        let (defaults, name) = suite()
+        defer { defaults.removePersistentDomain(forName: name) }
+        let editor = ModesEditorModel(settings: settings(defaults))
+        #expect(!editor.canMoveUp)
+        #expect(editor.canMoveDown)
+        editor.moveSelectedUp()
+        #expect(editor.modes.map(\.id) == defaultIDs)
+        editor.moveSelectedDown()
+        #expect(editor.modes.prefix(2).map(\.id) == ["formal", "rephrase"])
+        #expect(editor.selectedID == "rephrase")
+        #expect(editor.canMoveUp)
+        editor.setName("Mine")
+        editor.setInstruction("")
+        editor.move(fromOffsets: IndexSet(integer: 1), toOffset: 7)
+        #expect(editor.modes.last?.id == "rephrase")
+        #expect(editor.selectedID == "rephrase")
+        #expect(editor.name == "Mine")
+        #expect(editor.instruction == "")
+        #expect(editor.instructionProblem != nil)
+        #expect(!editor.canMoveDown)
+        #expect(editor.canMoveUp)
+        editor.moveSelectedUp()
+        #expect(editor.modes.suffix(2).map(\.id) == ["rephrase", "translate"])
+        editor.select("formal")
+        editor.moveSelectedUp()
+        #expect(!editor.canMoveUp)
+        #expect(editor.selectedID == "formal")
+    }
+
+    @Test func theEditorCannotMoveWithOneModeOrNoSelection() {
+        let (defaults, name) = suite()
+        defer { defaults.removePersistentDomain(forName: name) }
+        let editor = ModesEditorModel(settings: settings(defaults))
+        while editor.canDelete { editor.deleteSelected() }
+        #expect(!editor.canMoveUp)
+        #expect(!editor.canMoveDown)
+        editor.moveSelectedDown()
+        #expect(editor.modes.count == 1)
+    }
+
+    @Test func anOrderOnlyChangeCanBeRestored() {
+        let (defaults, name) = suite()
+        defer { defaults.removePersistentDomain(forName: name) }
+        let editor = ModesEditorModel(settings: settings(defaults))
+        #expect(!editor.canRestoreDefaults)
+        editor.moveSelectedDown()
+        #expect(editor.canRestoreDefaults)
+        editor.restoreDefaults()
+        #expect(editor.modes.map(\.id) == defaultIDs)
+        #expect(!editor.canRestoreDefaults)
+        #expect(editor.restoreConfirmationMessage.contains("in their default order"))
+    }
+
     // MARK: The panel
 
     @Test func canShowChangesFollowsTheRule() {

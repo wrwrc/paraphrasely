@@ -62,6 +62,7 @@ public struct ModesEditorView: View {
                     }
                     .tag(mode.id)
                 }
+                .onMove { model.move(fromOffsets: $0, toOffset: $1) }
             }
             .listStyle(.bordered)
             .frame(height: Self.listRows * 24 + 4)
@@ -84,6 +85,18 @@ public struct ModesEditorView: View {
             .disabled(!model.canDelete)
             .help("Delete the selected mode")
             .accessibilityLabel("Delete mode")
+            Button(action: model.moveSelectedUp) {
+                Image(systemName: "chevron.up").frame(width: 22, height: 20)
+            }
+            .disabled(!model.canMoveUp)
+            .help("Move Up")
+            .accessibilityLabel("Move Up")
+            Button(action: model.moveSelectedDown) {
+                Image(systemName: "chevron.down").frame(width: 22, height: 20)
+            }
+            .disabled(!model.canMoveDown)
+            .help("Move Down")
+            .accessibilityLabel("Move Down")
             Spacer()
             Button("Restore Default Modes…") { confirmingRestore = true }
                 .disabled(!model.canRestoreDefaults)

@@ -42,22 +42,37 @@ public struct ModeList: Equatable, Sendable {
         var version = 1
         var builtIns: [String: BuiltInChange] = [:]
         var custom: [CustomMode] = []
+        /// The ids in the person's order; absent when the order is the default one.
+        var order: [String]?
 
         init() {}
 
-        init(builtIns: [String: BuiltInChange], custom: [CustomMode]) {
+        init(builtIns: [String: BuiltInChange], custom: [CustomMode], order: [String]?) {
             self.builtIns = builtIns
             self.custom = custom
+            self.order = order
         }
 
-        enum CodingKeys: String, CodingKey { case version, builtIns, custom }
+        enum CodingKeys: String, CodingKey { case version, builtIns, custom, order }
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            version = try container.decode(Int.self, forKey: .version)
+            builtIns = try container.decode([String: BuiltInChange].self, forKey: .builtIns)
+            custom = try container.decode([CustomMode].self, forKey: .custom)
+            order = try? container.decodeIfPresent([String].self, forKey: .order)
+        }
     }
 
     /// The seven built-ins, unchanged.
     public static let defaults = ModeList()
 
     private var builtInChanges: [String: BuiltInChange] = [:]
+    /// The person's own modes in the order they were added.
     private var custom: [ParaphraseMode] = []
+    /// The ids in the person's order, a permutation of the ids in the list; nil while the order
+    /// is the default one: the built-ins not deleted, then the person's own as added.
+    private var order: [String]?
 
     public init() {}
 
@@ -99,6 +114,8 @@ public struct ModeList: Equatable, Sendable {
             list.custom.append(mode)
         }
         guard !list.modes.isEmpty else { return }
+        list.order = stored.order
+        list.normalizeOrder()
         self = list
     }
 
@@ -109,12 +126,22 @@ public struct ModeList: Equatable, Sendable {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         return try? encoder.encode(
-            Stored(builtIns: builtInChanges, custom: custom.map(CustomMode.init)))
+            Stored(
+                builtIns: builtInChanges, custom: custom.map(CustomMode.init), order: order))
     }
 
     /// The modes in order: the built-ins not deleted, as the person left them, then the
     /// person's own. Never empty.
     public var modes: [ParaphraseMode] {
+        let inDefaultOrder = modesInDefaultOrder
+        guard let order else { return inDefaultOrder }
+        let byID = Dictionary(
+            inDefaultOrder.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return order.compactMap { byID[$0] }
+    }
+
+    /// The built-ins not deleted, then the person's own as added.
+    private var modesInDefaultOrder: [ParaphraseMode] {
         var result: [ParaphraseMode] = []
         for base in ParaphraseMode.builtIns {
             let change = builtInChanges[base.id]
@@ -155,6 +182,7 @@ public struct ModeList: Equatable, Sendable {
             id: id, name: Self.starterName, instruction: Self.starterInstruction,
             outputLanguage: .keep)
         custom.append(mode)
+        normalizeOrder()
         return mode
     }
 
@@ -184,6 +212,7 @@ public struct ModeList: Equatable, Sendable {
         } else if let index = custom.firstIndex(where: { $0.id == id }) {
             custom[index] = candidate
         }
+        normalizeOrder()
         return nil
     }
 
@@ -196,6 +225,7 @@ public struct ModeList: Equatable, Sendable {
         } else {
             custom.removeAll { $0.id == id }
         }
+        normalizeOrder()
         return true
     }
 
@@ -206,9 +236,37 @@ public struct ModeList: Equatable, Sendable {
         builtInChanges[id] = nil
     }
 
+    /// Moves the modes at `offsets` so they sit before the mode that is at `toOffset` now (the
+    /// end when `toOffset` is the count), keeping their order among themselves: the meaning of
+    /// SwiftUI's `onMove`. Offsets outside the list are ignored. Changes only the order.
+    public mutating func move(fromOffsets offsets: IndexSet, toOffset: Int) {
+        let ids = modes.map(\.id)
+        let valid = offsets.filter { ids.indices.contains($0) }
+        guard !valid.isEmpty else { return }
+        let destination = min(max(toOffset, 0), ids.count)
+        let moved = valid.map { ids[$0] }
+        var rest = ids.enumerated().filter { !valid.contains($0.offset) }.map(\.element)
+        rest.insert(contentsOf: moved, at: destination - valid.filter { $0 < destination }.count)
+        order = rest
+        normalizeOrder()
+    }
+
     /// The seven built-ins with their default text, and none of the person's own.
     public mutating func restoreDefaults() {
         self = .defaults
+    }
+
+    /// Makes `order` a permutation of the ids in the list, or nil when it is the default order:
+    /// an id that names no mode is dropped, a repeat counts once, and a mode the order lacks goes
+    /// after the listed ones in the default order.
+    private mutating func normalizeOrder() {
+        guard let current = order else { return }
+        let defaultIDs = modesInDefaultOrder.map(\.id)
+        var seen = Set<String>()
+        let known = Set(defaultIDs)
+        var result = current.filter { known.contains($0) && seen.insert($0).inserted }
+        result += defaultIDs.filter { !seen.contains($0) }
+        order = result == defaultIDs ? nil : result
     }
 
     static let starterName = "New mode"

@@ -68,6 +68,32 @@ public final class ModesEditorModel {
         select(remaining[min(index, remaining.count - 1)].id)
     }
 
+    /// Moves modes as a drag in the list does (SwiftUI's `onMove`). The selection stays with its
+    /// mode and the draft is untouched.
+    public func move(fromOffsets offsets: IndexSet, toOffset: Int) {
+        settings.moveModes(fromOffsets: offsets, toOffset: toOffset)
+    }
+
+    /// Whether the selected mode has one above it.
+    public var canMoveUp: Bool { selectedIndex.map { $0 > 0 } ?? false }
+
+    /// Whether the selected mode has one below it.
+    public var canMoveDown: Bool { selectedIndex.map { $0 < modes.count - 1 } ?? false }
+
+    public func moveSelectedUp() {
+        guard canMoveUp, let index = selectedIndex else { return }
+        move(fromOffsets: IndexSet(integer: index), toOffset: index - 1)
+    }
+
+    public func moveSelectedDown() {
+        guard canMoveDown, let index = selectedIndex else { return }
+        move(fromOffsets: IndexSet(integer: index), toOffset: index + 2)
+    }
+
+    private var selectedIndex: Int? {
+        selectedID.flatMap { id in modes.firstIndex { $0.id == id } }
+    }
+
     /// Whether the selected mode is a built-in whose name, instruction or rule was changed.
     public var canResetSelected: Bool { selectedID.map(isModified) ?? false }
 

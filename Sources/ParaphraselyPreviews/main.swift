@@ -114,6 +114,23 @@ func run() throws {
 
     try renderModesEditors()
 
+    let reorderedFixture = FixtureDefaults()
+    defer { reorderedFixture.tearDown() }
+    let reordered = reorderedFixture.settings()
+    let own = reordered.addMode().id
+    reordered.updateMode(
+        id: own, name: "Reply in French", instruction: "Reply in French.", outputLanguage: .free)
+    reordered.moveModes(fromOffsets: IndexSet(integer: 6), toOffset: 0)
+    reordered.moveModes(fromOffsets: IndexSet(integer: 7), toOffset: 3)
+    try render(
+        PanelView(
+            model: PanelModel.fixture(
+                state: Fixtures.state(
+                    original: Fixtures.englishOriginal, result: Fixtures.englishRevised,
+                    phase: .done, mode: reordered.modes[3]),
+                settings: reordered)),
+        name: "panel-modes-reordered", backdrop: .desktop)
+
     let gemma = ServerModel(id: "gemma-4-12B-it-qat-OptiQ-4bit")
     let local = SettingsModel(
         settings: fixture.settings(), engine: FixtureEngine(), onDevice: FixtureOnDevice(),
@@ -196,6 +213,15 @@ func renderModesEditors() throws {
             $0.setInstruction("Write the text as a short reply in French.")
             $0.setOutputLanguage(.free)
         }, name: "modes-editor-custom", backdrop: .window)
+    try render(
+        editor {
+            $0.add()
+            $0.setName("Reply in French")
+            $0.setInstruction("Reply in French.")
+            while $0.canMoveUp { $0.moveSelectedUp() }
+            $0.moveSelectedDown()
+            $0.moveSelectedUp()
+        }, name: "modes-editor-reordered", backdrop: .window)
     try render(
         editor {
             $0.select("formal")

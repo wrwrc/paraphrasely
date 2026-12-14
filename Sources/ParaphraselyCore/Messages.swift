@@ -218,8 +218,8 @@ enum Messages {
 
     static let restoreDefaultModesTitle = "Restore the default modes?"
     static let restoreDefaultModesMessage =
-        "The seven built-in modes come back with their default text, and the modes you added "
-        + "are deleted."
+        "The seven built-in modes come back with their default text, in their default order, "
+        + "and the modes you added are deleted."
 
     /// A line under the instruction that says what it should contain, for the mode's rule.
     static func instructionHint(_ rule: ParaphraseMode.OutputLanguage) -> String {

@@ -101,9 +101,8 @@ public final class AppSettings {
         let list = ModeList(data: defaults.data(forKey: Key.modes))
         modeList = list
         let modes = list.modes
-        defaultModeID =
-            defaults.string(forKey: Key.defaultMode)
-            .flatMap { id in modes.contains { $0.id == id } ? id : nil } ?? modes[0].id
+        let stored = defaults.string(forKey: Key.defaultMode) ?? ParaphraseMode.rephrase.id
+        defaultModeID = modes.contains { $0.id == stored } ? stored : modes[0].id
         showChangesByDefault = defaults.bool(forKey: Key.showChangesByDefault)
         modelSource =
             defaults.string(forKey: Key.modelSource)
@@ -140,6 +139,11 @@ public final class AppSettings {
     @discardableResult
     public func deleteMode(id: String) -> Bool {
         changeModes { $0.delete(id: id) }
+    }
+
+    /// Moves modes with SwiftUI's `onMove` meaning; changes only the order.
+    public func moveModes(fromOffsets offsets: IndexSet, toOffset: Int) {
+        changeModes { $0.move(fromOffsets: offsets, toOffset: toOffset) }
     }
 
     /// Puts a built-in mode back to its default text and rule.
