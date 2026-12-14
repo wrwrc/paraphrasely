@@ -98,12 +98,13 @@ With only the Command Line Tools, plain `swift test` can't find the Testing fram
 
 Alongside the example tests, some tests state a rule "for any input" and check it against many generated inputs: the word diff rebuilds both texts, the SSE parser and the output cleaner give the same result however the stream is chunked, input preparation splits whitespace exactly, hotkeys round-trip and display modifiers in order, the selection service always restores the pasteboard and never reads a password field, panel placement stays on one screen, and the panel model offers Replace only for a complete result and resets on close. They use `Packages/PropertyKit`, a small engine in this repository (a seeded generator, input generators and a runner; no third-party package) that all three test targets share. Inside a property, check with `ensure` and `ensureEqual` from PropertyKit, not `#expect`, so a failure carries the seed.
 
-The seed is fixed by default, so every run of `scripts/test.sh` checks the same 100 cases per property. A failure prints the property, the case number, the seed, the input, the reason and a line to reproduce it:
+The seed is fixed by default, so every run of `scripts/test.sh` checks the same 100 cases per property. A failure prints the property, the case number, the seed, where the property is, the input, the reason and a line to reproduce it:
 
 ```
 Property 'frameIsPanelSizedAndInsideOneScreen()' failed at case 1 of 100 (seed 0x5EED5EEDCAFEF00D).
-Input: PlacementScenario(screens: [...], size: (1893.0, 101.0), anchor: ..., mouse: ...)
-Reason: frame (3139.0, -146.0, 1893.0, 101.0) is inside no screen
+Location: ParaphraselyCoreTests/PlacementPropertyTests.swift:87
+Input: ParaphraselyCoreTests.PlacementScenario(screens: [(2389.0, -321.0, 2217.0, 1454.0), (4629.0, -180.0, 2064.0, 661.0), (6714.0, -384.0, 2518.0, 1581.0)], size: (1893.0, 101.0), anchor: Optional((3139.0, -37.0, 534.0, 16.0)), mouse: (5190.0, -25.0))
+Reason: frame (3139.0, -146.0, 1893.0, 101.0) is inside no screen (ParaphraselyCoreTests/PlacementPropertyTests.swift:90)
 Reproduce: PARAPHRASELY_PROPERTY_SEED=0x5EED5EEDCAFEF00D scripts/test.sh
 ```
 
@@ -138,6 +139,7 @@ The rules are in `.swift-format` at the repository root: the tool's defaults wit
 - There is one shortcut.
 - Plain `http://` works for addresses on this Mac, for IP addresses and for local names, but macOS (App Transport Security) refuses plain http to a public host name; use `https://` for those. When that happens the panel shows the system's App Transport Security message.
 - Long passages are limited by the model's context.
+- When your selection does not begin with a quotation mark and the rewrite opens with a quotation that is not closed on its first line (or within its first 200 characters), the opening mark is dropped and the closing one stays: the app takes such a quote for one the model wrapped around the whole text.
 
 ## Project layout
 

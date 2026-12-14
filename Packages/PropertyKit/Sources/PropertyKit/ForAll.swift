@@ -54,7 +54,8 @@ public struct PropertyFailure: Error, CustomStringConvertible, Sendable {
 /// The run seed is `seed`, else `PARAPHRASELY_PROPERTY_SEED`, else a fixed default; case `i`
 /// (1-based) draws from `SeededGenerator(seed: PropertyConfig.caseSeed(runSeed:index:))`, so a
 /// case is reproducible from the seed alone. `environment` is where those variables are read
-/// from; the engine's own tests pass `[:]` so they ignore the real environment. `PARAPHRASELY_PROPERTY_CASES` replaces `cases`.
+/// from; the engine's own tests pass `[:]` so they ignore the real environment.
+/// `PARAPHRASELY_PROPERTY_CASES` replaces `cases`.
 /// Throws `PropertyFailure` on a failing case and `PropertyConfigurationError` on a bad setting.
 public func forAll<T>(
     _ gen: Gen<T>,
