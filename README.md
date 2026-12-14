@@ -1,0 +1,121 @@
+# Paraphrasely
+
+## What it is
+
+Paraphrasely is a native macOS menu-bar app written in Swift. It works like a small Grammarly for rewriting, using a language model server that is already running on your Mac. Select text in any app, press the global shortcut, and a floating panel appears beside the selection and streams a paraphrase. You can put the result in place of the selection, copy it, try again, or switch to another mode.
+
+## Requirements
+
+- macOS 14 or later.
+- The Swift 6.2 toolchain: Xcode 26, or the Command Line Tools with Swift 6.2.
+- An OpenAI-compatible model server running on this Mac, by default at `http://127.0.0.1:8000` (for example one serving a local model). Paraphrasely does not start or manage the server.
+
+## Build and run
+
+`scripts/bundle.sh` builds a release binary and produces `build/Paraphrasely.app`. Then start it with `open build/Paraphrasely.app`.
+
+The script signs the app with the identity in `CODESIGN_IDENTITY` if that is set, otherwise with the first code-signing identity in your keychain, otherwise ad hoc. See the signing caveat below.
+
+For development, `swift build` and `swift run Paraphrasely` also work. The bare binary runs, but Accessibility is then granted to the terminal binary path rather than to an app, so prefer the bundle.
+
+## Granting Accessibility
+
+Paraphrasely needs Accessibility access to read the text you have selected and to put the rewrite back. It uses it for nothing else.
+
+1. Launch the app. At first launch an onboarding window explains what the permission is for.
+2. Click the button in that window. It shows the system prompt and opens System Settings > Privacy & Security > Accessibility.
+3. Switch Paraphrasely on in the list. The onboarding window notices the grant by itself and you do not need to restart the app.
+
+The app never shows the system prompt on its own. The Settings window also shows the Accessibility state, with a button that opens System Settings.
+
+### Ad hoc signing and the grant
+
+macOS ties the Accessibility grant to the code signature. With ad hoc signing, every rebuild looks like a new app to macOS, so the old grant stops working even though Paraphrasely still appears ticked in the list. To grant it again:
+
+1. Open System Settings > Privacy & Security > Accessibility.
+2. Select Paraphrasely and remove it with the minus button.
+3. Launch the app and use the onboarding button again, or add `build/Paraphrasely.app` with the plus button.
+
+To avoid this, sign with a stable identity: `CODESIGN_IDENTITY="Apple Development: …" scripts/bundle.sh`. A free Apple Development certificate from Xcode works.
+
+## Using it
+
+The app lives in the menu bar and has no Dock icon. The menu has Paraphrase Selection (with the shortcut shown), a line with the connection state (the model's name, or that the server can't be reached), Settings…, and Quit.
+
+1. Select text in any app and press the global shortcut. The default is ⌃⌥P.
+2. A floating panel appears beside the selection and streams a paraphrase. The panel does not take focus from the app you are in, and it can be dragged.
+3. Choose a mode with the chips: Rephrase, Formal, Casual, Shorter, Longer, Fix grammar. Choosing another mode restarts the paraphrase.
+4. Use the result:
+   - Replace (Return) puts the result in place of the selection.
+   - Copy (⌘C) copies the result.
+   - Try again (⌘R) asks the model for another version.
+   - Close (Esc) closes the panel.
+
+"Show changes" shows the finished result as a word diff against the original: removed words are struck through in red and inserted words are green. The diff also reads without colour.
+
+The panel stays open until you close it with Esc, the close button, the shortcut again, or a successful Replace.
+
+If nothing is selected, the panel opens in a compose state with a box to type or paste text into. Press ⌘Return to paraphrase it. In this state you can Copy but not Replace.
+
+Password fields are never read.
+
+If the model stops at its output limit, the result is marked as cut off and cannot be used to Replace. Copy and Try again are still offered.
+
+## How text is captured and replaced
+
+Paraphrasely reads the selection through the Accessibility API. In apps that don't expose it, it falls back to a synthetic ⌘C and restores your clipboard afterwards. Replace sets the text through Accessibility and falls back to pasting with ⌘V, again restoring the clipboard.
+
+## Settings
+
+- Server address: default `http://127.0.0.1:8000`. Any OpenAI-compatible server works. The app uses `GET /v1/models` and `POST /v1/chat/completions` with streaming.
+- Model: Automatic (the first chat model the server lists) or a model chosen from the server's list.
+- Connection: a status line with a Check button.
+- Warning: shown when the server address is not on this Mac (not localhost, 127.x or ::1), because the text then leaves the Mac.
+- Shortcut: click the recorder and press the new combination. It needs ⌃, ⌥ or ⌘, or a function key. If another app holds the combination you are told and the old shortcut stays.
+- Default mode.
+- Whether Show changes starts on.
+- Accessibility: the current state, with a button to open System Settings.
+
+Everything is saved in UserDefaults (domain `app.paraphrasely.Paraphrasely`) and applies at once.
+
+## Running the tests
+
+`scripts/test.sh` runs the Swift Testing suites of the app and of both packages (`Packages/ParaphraseKit` and `Packages/SelectionKit`). It prints each count and fails if any test fails or if a package runs zero tests.
+
+With only the Command Line Tools, plain `swift test` can't find the Testing framework and silently runs nothing, so the script adds the needed flags in that case.
+
+For an optional live check, `PARAPHRASELY_LIVE_TEST=1 scripts/test.sh` also runs one test that sends one real request to the server at `http://127.0.0.1:8000` (the default address, not the one in Settings).
+
+`scripts/previews.sh` renders the panel, settings and onboarding views to PNG files in `build/previews/` without opening any windows, in light and dark.
+
+## What stays on this machine
+
+- The selected text goes only to the server address you configured. With the default address it never leaves the Mac.
+- There are no analytics, no update checks, and no other network calls.
+- The clipboard is touched only on the ⌘C and ⌘V fallback paths and by Copy, and it is restored after the fallbacks.
+- Settings are stored in UserDefaults.
+- Nothing is logged to disk.
+
+## Known limits
+
+- Ad hoc signing invalidates the Accessibility grant on every rebuild (see above).
+- Secure Keyboard Entry, when turned on anywhere (for example by Terminal or a password manager), blocks the ⌘C and ⌘V fallback. Apps that need the fallback can't be used while it is on, and the app says so.
+- Apps that don't expose their selection through Accessibility (some Electron apps, some terminals, web content in some browsers) use the clipboard path. It is slower, up to half a second, and Replace pastes.
+- The panel may open at the mouse when the app doesn't report where the selection is.
+- There is no custom icon. The menu bar uses an SF Symbol.
+- There is no launch at login. Add the app yourself in System Settings > General > Login Items.
+- There is one shortcut.
+- Plain `http://` works for addresses on this Mac, for IP addresses and for local names, but macOS (App Transport Security) refuses plain http to a public host name; use `https://` for those. When that happens the panel shows the system's App Transport Security message.
+- Long passages are limited by the model's context.
+
+## Project layout
+
+- `Package.swift`: the app package.
+- `Sources/ParaphraselyCore`: the state machine and settings, with no UI.
+- `Sources/ParaphraselyUI`: SwiftUI views and AppKit windows.
+- `Sources/Paraphrasely`: the entry point.
+- `Sources/ParaphraselyPreviews`: the off-screen preview renderer.
+- `Tests/ParaphraselyCoreTests`: tests for the core.
+- `Packages/ParaphraseKit`: the engine for the model server. It also has a `paraphrase` command-line tool that paraphrases text given as an argument or on standard input (options include `--mode`, `--base-url`, `--model`, `--diff`, `--list-models` and `--timing`).
+- `Packages/SelectionKit`: the global hotkey, the Accessibility permission, and selection capture and replace. It also has a `selection-probe` tool with `status`, `capture` and `replace` commands. `capture` and `replace` read and write the selection of the front app, so run them only when you mean to.
+- `scripts/`: build, test and preview scripts.

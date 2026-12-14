@@ -1,0 +1,119 @@
+import AppKit
+import ParaphraseKit
+import ParaphraselyCore
+import ParaphraselyUI
+import SelectionKit
+import SwiftUI
+
+// Renders the views to PNG without ever putting a window on screen: the windows below are
+// never ordered front or displayed, only asked to draw into a bitmap.
+
+NSApplication.shared.setActivationPolicy(.prohibited)
+
+let outputDirectory = URL(
+    fileURLWithPath: CommandLine.arguments.dropFirst().first ?? "build/previews", isDirectory: true)
+try FileManager.default.createDirectory(at: outputDirectory, withIntermediateDirectories: true)
+
+enum Backdrop {
+    /// A neutral desktop-ish fill with a margin, so a card's edge and border show.
+    case desktop
+    /// The fill a real window has behind its content.
+    case window
+}
+
+@MainActor
+func render<V: View>(_ view: V, name: String, backdrop: Backdrop) throws {
+    for (suffix, appearance, scheme) in [
+        ("light", NSAppearance.Name.aqua, ColorScheme.light),
+        ("dark", NSAppearance.Name.darkAqua, ColorScheme.dark),
+    ] {
+        let named = NSAppearance(named: appearance)
+        let framed: AnyView
+        switch backdrop {
+        case .desktop:
+            framed = AnyView(
+                view.padding(32).background(Color(nsColor: .underPageBackgroundColor)))
+        case .window:
+            framed = AnyView(view.background(Color(nsColor: .windowBackgroundColor)))
+        }
+        let hosting = NSHostingView(rootView: framed.environment(\.colorScheme, scheme)
+                .environment(\.controlActiveState, .key))
+        hosting.appearance = named
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 600, height: 600),
+            styleMask: [.borderless], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        window.appearance = named
+        window.contentView = hosting
+
+        let size = hosting.fittingSize
+        hosting.frame = NSRect(origin: .zero, size: size)
+        window.setContentSize(size)
+        hosting.layoutSubtreeIfNeeded()
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.15))
+        hosting.layoutSubtreeIfNeeded()
+
+        let bounds = hosting.bounds
+        guard
+            let rep = NSBitmapImageRep(
+                bitmapDataPlanes: nil, pixelsWide: Int(bounds.width * 2),
+                pixelsHigh: Int(bounds.height * 2), bitsPerSample: 8, samplesPerPixel: 4,
+                hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+                bytesPerRow: 0, bitsPerPixel: 0)
+        else { throw RenderError.bitmap(name) }
+        rep.size = bounds.size
+        hosting.cacheDisplay(in: bounds, to: rep)
+        guard let png = rep.representation(using: .png, properties: [:]) else {
+            throw RenderError.png(name)
+        }
+        let file = outputDirectory.appendingPathComponent("\(name)-\(suffix).png")
+        try png.write(to: file)
+        print(file.path)
+        window.close()
+    }
+}
+
+enum RenderError: Error { case bitmap(String), png(String) }
+
+@MainActor
+func run() throws {
+    let fixture = FixtureDefaults()
+    defer { fixture.tearDown() }
+
+    for (name, state) in Fixtures.panelStates() {
+        let model = PanelModel.fixture(state: state, settings: fixture.settings())
+        try render(PanelView(model: model), name: name, backdrop: .desktop)
+    }
+
+    let gemma = ServerModel(id: "gemma-4-12B-it-qat-OptiQ-4bit")
+    let local = SettingsModel(
+        settings: fixture.settings(), engine: FixtureEngine(), registrar: FixtureRegistrar())
+    local.showFixture(connection: .ready(model: gemma), models: [gemma])
+    try render(
+        SettingsView(model: local, accessibility: AccessibilityStatus(check: { true })),
+        name: "settings", backdrop: .window)
+
+    let remote = SettingsModel(
+        settings: fixture.settings(address: "http://192.168.1.20:8000", modelName: gemma.id),
+        engine: FixtureEngine(), registrar: FixtureRegistrar())
+    remote.showFixture(
+        connection: .unreachable(
+            baseURL: URL(string: "http://192.168.1.20:8000")!,
+            reason: "The request timed out."),
+        models: [])
+    try render(
+        SettingsView(model: remote, accessibility: AccessibilityStatus(check: { false })),
+        name: "settings-remote", backdrop: .window)
+
+    try render(
+        OnboardingView(
+            status: AccessibilityStatus(check: { false }), hotkey: "⌃⌥P", onClose: {}),
+        name: "onboarding", backdrop: .window)
+}
+
+do {
+    try run()
+} catch {
+    FileHandle.standardError.write(Data("paraphrasely-previews: \(error)\n".utf8))
+    exit(1)
+}
