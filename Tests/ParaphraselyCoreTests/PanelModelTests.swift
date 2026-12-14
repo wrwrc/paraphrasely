@@ -527,4 +527,85 @@ struct PanelModelTests {
         #expect(model.state == state)
         #expect(model.activeTask == nil)
     }
+
+    // MARK: Translate
+
+    @Test func translateRequestCarriesTheSettingsLanguage() async {
+        let h = Harness()
+        defer { h.cleanup() }
+        h.settings.defaultMode = .translate
+        await h.press()
+        #expect(h.engine.streams[0].mode == .translate)
+        #expect(h.engine.streams[0].translationLanguage == .traditionalChinese)
+    }
+
+    @Test func aLanguageChangeAppliesToTheNextRequestOfTheSameModel() async {
+        let h = Harness()
+        defer { h.cleanup() }
+        h.settings.defaultMode = .translate
+        await h.press()
+        h.engine.streams[0].yield("x")
+        h.engine.streams[0].finish()
+        await h.model.waitUntilIdle()
+
+        h.settingsModel.setTranslationLanguage(.japanese)
+        h.model.tryAgain()
+        #expect(h.engine.streams[1].translationLanguage == .japanese)
+
+        h.settings.translationLanguage = .french
+        h.model.selectMode(.formal)
+        #expect(h.engine.streams[2].mode == .formal)
+        #expect(h.engine.streams[2].translationLanguage == .french)
+        h.engine.streams[2].finish()
+        await h.model.waitUntilIdle()
+    }
+
+    @Test func pickedLanguageOverridesPreferredLanguageInTheRequest() async {
+        let h = Harness(preferredLanguages: ["ja-JP"])
+        defer { h.cleanup() }
+        h.settingsModel.setTranslationLanguage(.german)
+        h.settings.defaultMode = .translate
+        await h.press()
+        #expect(h.engine.streams[0].translationLanguage == .german)
+    }
+
+    @Test func emptyComposeInTranslateSaysThereIsNothingToTranslate() async {
+        let h = Harness(capture: .failure(.nothingSelected))
+        defer { h.cleanup() }
+        h.settings.defaultMode = .translate
+        await h.press()
+        h.model.paraphraseCompose()
+        guard case .failed(let issue) = h.model.state.phase else {
+            Issue.record("expected the empty-input message")
+            return
+        }
+        #expect(issue.message == "There is no text to translate.")
+    }
+
+    @Test func translateShowsNoDiffAndKeepsTheChoice() async {
+        let h = Harness()
+        defer { h.cleanup() }
+        h.settings.showChangesByDefault = true
+        h.settings.defaultMode = .translate
+        await h.press()
+        h.engine.streams[0].yield("Hallo Welt.")
+        h.engine.streams[0].finish()
+        await h.model.waitUntilIdle()
+        #expect(h.model.state.showChanges)
+        #expect(!h.model.state.canShowChanges)
+        #expect(h.model.state.diffSegments == nil)
+
+        h.model.toggleShowChanges()
+        #expect(h.model.state.showChanges)
+        h.model.setShowChanges(false)
+        #expect(h.model.state.showChanges)
+
+        h.model.selectMode(.rephrase)
+        #expect(h.model.state.showChanges)
+        h.engine.streams[1].yield("Hello there.")
+        h.engine.streams[1].finish()
+        await h.model.waitUntilIdle()
+        #expect(h.model.state.canShowChanges)
+        #expect(h.model.state.diffSegments != nil)
+    }
 }

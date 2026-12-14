@@ -9,7 +9,7 @@ enum Messages {
         + "Try again, or copy what there is."
 
     /// The issue shown for a failed request. Cancellation is the caller's to ignore.
-    static func issue(for error: Error) -> PanelIssue {
+    static func issue(for error: Error, mode: ParaphraseMode = .rephrase) -> PanelIssue {
         guard let error = error as? ParaphraseError else {
             return PanelIssue(
                 message: "The request failed: \(error.localizedDescription)",
@@ -32,7 +32,7 @@ enum Messages {
         case .noChatModel(let offered):
             let list = offered.isEmpty ? "" : " It lists: \(offered.joined(separator: ", "))."
             return PanelIssue(
-                message: "The server offers no chat model to paraphrase with.\(list) "
+                message: "The server offers no chat model to work with.\(list) "
                     + "Load one on the server, or change the address in Settings.",
                 actions: [.tryAgain, .openSettings])
         case .requestFailed(let status, let message):
@@ -46,7 +46,8 @@ enum Messages {
                     + "and it accepts about \(limit). Select a shorter passage.",
                 actions: [])
         case .emptyInput:
-            return PanelIssue(message: "There is no text to paraphrase.", actions: [])
+            let verb = mode == .translate ? "translate" : "paraphrase"
+            return PanelIssue(message: "There is no text to \(verb).", actions: [])
         case .outputTruncated:
             return PanelIssue(message: truncated, actions: [.tryAgain, .copy])
         case .cancelled:

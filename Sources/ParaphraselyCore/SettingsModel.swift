@@ -112,6 +112,11 @@ public final class SettingsModel {
         settings.defaultMode = mode
     }
 
+    /// Sets the language Translate mode pairs with English; the next request uses it.
+    public func setTranslationLanguage(_ language: TranslationLanguage) {
+        settings.translationLanguage = language
+    }
+
     /// Sets whether the panel opens with the changes marked.
     public func setShowChangesByDefault(_ value: Bool) {
         settings.showChangesByDefault = value

@@ -6,7 +6,10 @@ import SelectionKit
 /// What the app needs from the paraphrase engine; `ParaphraseEngine` is the live one.
 public protocol ParaphraseService: Sendable {
     /// Streams the cleaned paraphrase of `text` as deltas; the stream fails with an error.
-    func paraphrase(_ text: String, mode: ParaphraseMode) -> AsyncThrowingStream<String, Error>
+    /// `translationLanguage` is used by `.translate` only.
+    func paraphrase(
+        _ text: String, mode: ParaphraseMode, translationLanguage: TranslationLanguage
+    ) -> AsyncThrowingStream<String, Error>
     /// Replaces the server address, model and sampling the engine uses.
     func setConfiguration(_ configuration: ServerConfiguration) async
     /// Checks the server and the model choice; never throws.

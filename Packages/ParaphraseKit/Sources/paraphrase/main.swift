@@ -1,5 +1,6 @@
 import Dispatch
 import Foundation
+import ParaphraseCLI
 import ParaphraseKit
 
 func writeStderr(_ text: String) {
@@ -64,7 +65,11 @@ func execute(_ arguments: Arguments) async -> Int32 {
         let start = clock.now
         var firstToken: Duration?
         var result = ""
-        for try await delta in engine.paraphrase(text, mode: arguments.mode) {
+        for try await delta in engine.paraphrase(
+            text, mode: arguments.mode,
+            translationLanguage: arguments.language
+                ?? TranslationLanguage.preferred(from: Locale.preferredLanguages))
+        {
             if firstToken == nil { firstToken = clock.now - start }
             result += delta
             writeStdout(delta)
@@ -72,7 +77,9 @@ func execute(_ arguments: Arguments) async -> Int32 {
         let total = clock.now - start
         if Task.isCancelled { throw ParaphraseError.cancelled }
         if isatty(STDOUT_FILENO) != 0 && !result.hasSuffix("\n") { writeStdout("\n") }
-        if arguments.diff {
+        if arguments.diff && arguments.mode == .translate {
+            writeStderr("note: --diff is skipped in translate mode.\n")
+        } else if arguments.diff {
             let separated = result.hasSuffix("\n") || isatty(STDOUT_FILENO) != 0
             writeStdout((separated ? "" : "\n") + "--- diff ---\n")
             writeStdout(wdiff(WordDiff.diff(original: text, revised: result)) + "\n")

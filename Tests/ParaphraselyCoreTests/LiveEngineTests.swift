@@ -18,7 +18,7 @@ struct LiveEngineTests {
             selection: FakeSelection(log: log, capture: .failure(.nothingSelected)),
             presenter: FakePresenter(log: log),
             clipboard: FakeClipboard(),
-            settings: AppSettings(defaults: defaults))
+            settings: AppSettings(defaults: defaults, preferredLanguages: ["en-US"]))
 
         model.hotkeyPressed()
         await model.waitUntilIdle()

@@ -11,6 +11,7 @@ private final class RoutedStub: @unchecked Sendable {
     // @unchecked: all mutable state is guarded by `lock`.
     private let lock = NSLock()
     private var paths: [String] = []
+    private var bodies: [Data] = []
 
     let host = "engine-\(UUID().uuidString.lowercased()).test"
     var modelsStatus = 200
@@ -27,6 +28,14 @@ private final class RoutedStub: @unchecked Sendable {
     var requestedPaths: [String] { lock.withLock { paths } }
     var chatRequests: Int { requestedPaths.filter { $0.hasSuffix("/chat/completions") }.count }
     func record(_ path: String) { lock.withLock { paths.append(path) } }
+    func recordChatBody(_ body: Data) { lock.withLock { bodies.append(body) } }
+
+    /// The JSON bodies of the chat requests, in order.
+    var chatBodies: [[String: Any]] {
+        lock.withLock { bodies }.compactMap {
+            try? JSONSerialization.jsonObject(with: $0) as? [String: Any]
+        }
+    }
 
     var session: URLSession {
         let config = URLSessionConfiguration.ephemeral
@@ -70,6 +79,7 @@ private final class RoutedProtocol: URLProtocol, @unchecked Sendable {
         guard let stub = Self.stub(for: request), let url = request.url else { return }
         stub.record(url.path)
         let isModels = url.path.hasSuffix("/models")
+        if !isModels { stub.recordChatBody(Self.body(of: request)) }
         if let failure = isModels ? stub.modelsFailure : stub.chatFailure {
             client?.urlProtocol(self, didFailWithError: failure)
             return
@@ -88,6 +98,21 @@ private final class RoutedProtocol: URLProtocol, @unchecked Sendable {
     }
 
     override func stopLoading() {}
+
+    private static func body(of request: URLRequest) -> Data {
+        if let body = request.httpBody { return body }
+        guard let stream = request.httpBodyStream else { return Data() }
+        stream.open()
+        defer { stream.close() }
+        var data = Data()
+        var buffer = [UInt8](repeating: 0, count: 4096)
+        while stream.hasBytesAvailable {
+            let count = stream.read(&buffer, maxLength: buffer.count)
+            if count <= 0 { break }
+            data.append(buffer, count: count)
+        }
+        return data
+    }
 }
 
 private func omlxList(markItDownFirst: Bool = false) -> Data {
@@ -181,7 +206,7 @@ func emptyInputNeverTouchesTheServer(text: String) async {
     let stub = stub()
     let engine = stub.engine()
     await #expect(throws: ParaphraseError.emptyInput) {
-        try await collect(engine.paraphrase(text))
+        try await collect(engine.paraphrase(text, translationLanguage: .french))
     }
     #expect(stub.requestedPaths.isEmpty)
 }
@@ -191,7 +216,7 @@ func emptyInputNeverTouchesTheServer(text: String) async {
     let engine = stub.engine()
     let text = String(repeating: "word ", count: 5000)
     do {
-        _ = try await collect(engine.paraphrase(text))
+        _ = try await collect(engine.paraphrase(text, translationLanguage: .french))
         Issue.record("expected an error")
     } catch let error as ParaphraseError {
         guard case .inputTooLong(_, let limit) = error else {
@@ -210,9 +235,45 @@ func emptyInputNeverTouchesTheServer(text: String) async {
 @Test func streamsCleanedTextWithWhitespaceCarried() async throws {
     let stub = stub()
     stub.answer("Here is the rewrite:\n", "Could we", " move it?")
-    let text = try await collect(stub.engine().paraphrase("  can we move it?\n"))
+    let text = try await collect(
+        stub.engine().paraphrase("  can we move it?\n", translationLanguage: .french))
     #expect(text == "  Could we move it?\n")
     #expect(stub.chatRequests == 1)
+}
+
+/// The `max_tokens` and system prompt the engine sent for `text`.
+private func sentRequest(
+    _ text: String, mode: ParaphraseMode, language: TranslationLanguage = .french
+) async throws -> (maxTokens: Int, system: String) {
+    let stub = stub()
+    stub.answer("ok")
+    let engine = stub.engine()
+    _ = try await collect(engine.paraphrase(text, mode: mode, translationLanguage: language))
+    let body = try #require(stub.chatBodies.first)
+    let messages = try #require(body["messages"] as? [[String: String]])
+    return (try #require(body["max_tokens"] as? Int), try #require(messages.first?["content"]))
+}
+
+@Test func translateGetsTheLargerOutputBudget() async throws {
+    let text = "Please send me the quarterly report before the meeting on Friday afternoon."
+    let estimate = ParaphraseEngine.estimatedTokens(for: text)
+    let translate = try await sentRequest(text, mode: .translate, language: .japanese)
+    #expect(translate.maxTokens == max(512, estimate * 4 + 256))
+    let rephrase = try await sentRequest(text, mode: .rephrase)
+    #expect(rephrase.maxTokens == max(256, estimate * 3 + 128))
+    #expect(translate.maxTokens > rephrase.maxTokens)
+}
+
+@Test func translateRequestNamesTheTarget() async throws {
+    let english = try await sentRequest(
+        "Where is the station?", mode: .translate, language: .french)
+    #expect(english.system.contains("into French"))
+    let chinese = try await sentRequest(
+        "你好，今天天气很好。", mode: .translate, language: .simplifiedChinese)
+    #expect(chinese.system.contains("into English"))
+    let taiwan = try await sentRequest(
+        "Where is the station?", mode: .translate, language: .traditionalChinese)
+    #expect(taiwan.system.contains("Traditional Chinese"))
 }
 
 @Test func emptyAnswerFails() async {
@@ -221,7 +282,7 @@ func emptyInputNeverTouchesTheServer(text: String) async {
     await #expect(
         throws: ParaphraseError.requestFailed(
             status: nil, message: "The model returned no text.")
-    ) { try await collect(stub.engine().paraphrase("hello there")) }
+    ) { try await collect(stub.engine().paraphrase("hello there", translationLanguage: .french)) }
 }
 
 @Test func unreachableChatDropsTheCachedModel() async throws {
@@ -230,7 +291,7 @@ func emptyInputNeverTouchesTheServer(text: String) async {
     _ = try await engine.resolvedModel()
     stub.chatFailure = URLError(.cannotConnectToHost)
     await #expect(throws: (any Error).self) {
-        try await collect(engine.paraphrase("hello there"))
+        try await collect(engine.paraphrase("hello there", translationLanguage: .french))
     }
     _ = try await engine.resolvedModel()
     #expect(stub.requestedPaths.filter { $0.hasSuffix("/models") }.count == 2)
@@ -242,7 +303,9 @@ func emptyInputNeverTouchesTheServer(text: String) async {
     stub.chatChunks.removeLast()  // no [DONE]: the connection stays open
     stub.chatHold = true
     let engine = stub.engine()
-    let task = Task { try await collect(engine.paraphrase("hello there")) }
+    let task = Task {
+        try await collect(engine.paraphrase("hello there", translationLanguage: .french))
+    }
     try await Task.sleep(for: .milliseconds(300))
     let start = ContinuousClock.now
     task.cancel()
@@ -300,7 +363,9 @@ private func finishChunk(_ reason: String) -> Data {
     let engine = stub.engine()
     var text = ""
     do {
-        for try await piece in engine.paraphrase("  can we move it?\n") { text += piece }
+        for try await piece in engine.paraphrase(
+            "  can we move it?\n", translationLanguage: .french)
+        { text += piece }
         Issue.record("expected an error")
     } catch {
         #expect(error as? ParaphraseError == .outputTruncated)
@@ -314,6 +379,7 @@ private func finishChunk(_ reason: String) -> Data {
     let stub = stub()
     stub.answer("Could we", " move it?")
     stub.chatChunks.insert(finishChunk("stop"), at: stub.chatChunks.count - 1)
-    let text = try await collect(stub.engine().paraphrase("  can we move it?\n"))
+    let text = try await collect(
+        stub.engine().paraphrase("  can we move it?\n", translationLanguage: .french))
     #expect(text == "  Could we move it?\n")
 }

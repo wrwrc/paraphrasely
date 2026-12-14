@@ -127,10 +127,13 @@ public struct PanelState: Sendable, Equatable {
         phase == .truncated ? Messages.truncated : nil
     }
 
-    /// The word-level changes from `original` to `result`; nil unless changes are shown and the
-    /// result is complete.
+    /// Whether the changes can be marked: a translation has no word-level diff to show.
+    public var canShowChanges: Bool { mode != .translate }
+
+    /// The word-level changes from `original` to `result`; nil unless changes can be shown, are
+    /// on, and the result is complete.
     public var diffSegments: [DiffSegment]? {
-        guard showChanges, phase == .done else { return nil }
+        guard canShowChanges, showChanges, phase == .done else { return nil }
         return WordDiff.diff(original: original, revised: result)
     }
 }

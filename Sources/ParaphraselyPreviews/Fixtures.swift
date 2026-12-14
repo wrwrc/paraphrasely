@@ -5,7 +5,9 @@ import SelectionKit
 
 /// A paraphrase engine that answers with canned values and never touches the network.
 struct FixtureEngine: ParaphraseService {
-    func paraphrase(_ text: String, mode: ParaphraseMode) -> AsyncThrowingStream<String, Error> {
+    func paraphrase(
+        _ text: String, mode: ParaphraseMode, translationLanguage: TranslationLanguage
+    ) -> AsyncThrowingStream<String, Error> {
         AsyncThrowingStream { $0.finish() }
     }
     func setConfiguration(_ configuration: ServerConfiguration) async {}
@@ -31,7 +33,7 @@ struct FixtureEngine: ParaphraseService {
     func tearDown() { defaults.removePersistentDomain(forName: name) }
 
     func settings(address: String? = nil, modelName: String? = nil) -> AppSettings {
-        let settings = AppSettings(defaults: defaults)
+        let settings = AppSettings(defaults: defaults, preferredLanguages: ["en-US"])
         if let address { settings.serverAddress = address }
         settings.modelName = modelName
         return settings
@@ -110,6 +112,21 @@ struct FixtureEngine: ParaphraseService {
                 state(
                     original: chineseOriginal, result: chineseRevised, phase: .done,
                     mode: .formal, showChanges: true)
+            ),
+            (
+                "panel-translate-zh-en",
+                state(
+                    original: "我們明天下午三點開會，請把簡報先寄給我。",
+                    result:
+                        "We have a meeting tomorrow at 3 p.m.; please send me the slides first.",
+                    phase: .done, mode: .translate, showChanges: true)
+            ),
+            (
+                "panel-translate-en-zh",
+                state(
+                    original: "Could you send me the slides before tomorrow's meeting?",
+                    result: "可以請你在明天開會前，先把簡報寄給我嗎？",
+                    phase: .done, mode: .translate)
             ),
             ("panel-compose", compose),
             ("panel-error-unreachable", failed),

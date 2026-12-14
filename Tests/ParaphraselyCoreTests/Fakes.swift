@@ -16,13 +16,15 @@ import Testing
 final class StreamHandle: @unchecked Sendable {
     let text: String
     let mode: ParaphraseMode
+    let translationLanguage: TranslationLanguage
     private let lock = NSLock()
     private var continuation: AsyncThrowingStream<String, Error>.Continuation?
     private var wasCancelledFlag = false
 
-    init(text: String, mode: ParaphraseMode) {
+    init(text: String, mode: ParaphraseMode, translationLanguage: TranslationLanguage) {
         self.text = text
         self.mode = mode
+        self.translationLanguage = translationLanguage
     }
 
     func attach(_ continuation: AsyncThrowingStream<String, Error>.Continuation) {
@@ -68,8 +70,11 @@ final class FakeEngine: ParaphraseService, @unchecked Sendable {
         set { lock.withLock { modelsResult = newValue } }
     }
 
-    func paraphrase(_ text: String, mode: ParaphraseMode) -> AsyncThrowingStream<String, Error> {
-        let handle = StreamHandle(text: text, mode: mode)
+    func paraphrase(
+        _ text: String, mode: ParaphraseMode, translationLanguage: TranslationLanguage
+    ) -> AsyncThrowingStream<String, Error> {
+        let handle = StreamHandle(
+            text: text, mode: mode, translationLanguage: translationLanguage)
         lock.withLock { handles.append(handle) }
         return AsyncThrowingStream { handle.attach($0) }
     }
@@ -209,9 +214,12 @@ func makeCapture(
     let model: PanelModel
     let settingsModel: SettingsModel
 
-    init(capture: Result<Capture, CaptureError> = .success(makeCapture())) {
+    init(
+        capture: Result<Capture, CaptureError> = .success(makeCapture()),
+        preferredLanguages: [String] = ["en-US"]
+    ) {
         defaults = UserDefaults(suiteName: suiteName)!
-        settings = AppSettings(defaults: defaults)
+        settings = AppSettings(defaults: defaults, preferredLanguages: preferredLanguages)
         selection = FakeSelection(log: log, capture: capture)
         presenter = FakePresenter(log: log)
         model = PanelModel(

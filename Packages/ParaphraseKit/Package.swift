@@ -13,11 +13,14 @@ let package = Package(
     ],
     targets: [
         .target(name: "ParaphraseKit"),
-        .executableTarget(name: "paraphrase", dependencies: ["ParaphraseKit"]),
+        // The command line's argument parsing, apart from the executable so tests can reach it.
+        .target(name: "ParaphraseCLI", dependencies: ["ParaphraseKit"]),
+        .executableTarget(name: "paraphrase", dependencies: ["ParaphraseKit", "ParaphraseCLI"]),
         .testTarget(
             name: "ParaphraseKitTests",
             dependencies: [
                 "ParaphraseKit",
+                "ParaphraseCLI",
                 .product(name: "PropertyKit", package: "PropertyKit"),
             ]
         ),

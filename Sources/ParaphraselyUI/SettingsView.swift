@@ -153,6 +153,23 @@ public struct SettingsView: View {
                     Text(mode.displayName).tag(mode)
                 }
             }
+            Picker(
+                "Translation language",
+                selection: Binding(
+                    get: { model.settings.translationLanguage },
+                    set: { model.setTranslationLanguage($0) })
+            ) {
+                ForEach(TranslationLanguage.allCases, id: \.self) { language in
+                    Text(language.englishName).tag(language)
+                }
+            }
+            Text(
+                "Text in this language is translated into English; "
+                    + "anything else into this language."
+            )
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
             Toggle(
                 "Start with Show changes on",
                 isOn: Binding(

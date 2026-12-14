@@ -150,7 +150,7 @@ public final class PanelModel {
             state.result = ""
             state.didCopy = false
             state.replaceFailure = nil
-            state.phase = .failed(Messages.issue(for: ParaphraseError.emptyInput))
+            state.phase = .failed(Messages.issue(for: ParaphraseError.emptyInput, mode: state.mode))
             return
         }
         startRequest(state.composeText, mode: state.mode)
@@ -164,11 +164,13 @@ public final class PanelModel {
 
     /// Sets whether the changes are marked.
     public func setShowChanges(_ value: Bool) {
+        guard state.canShowChanges else { return }
         state.showChanges = value
     }
 
     /// Flips whether the changes are marked.
     public func toggleShowChanges() {
+        guard state.canShowChanges else { return }
         state.showChanges.toggle()
     }
 
@@ -245,7 +247,8 @@ public final class PanelModel {
         state.replaceFailure = nil
         state.replaceRetryable = false
         state.didCopy = false
-        let stream = engine.paraphrase(text, mode: mode)
+        let stream = engine.paraphrase(
+            text, mode: mode, translationLanguage: settings.translationLanguage)
         activeTask = Task { [weak self] in await self?.consume(stream, id: id) }
     }
 
@@ -282,14 +285,16 @@ public final class PanelModel {
             }
         }
         state.result = ""
-        state.phase = .failed(Messages.issue(for: error))
+        state.phase = .failed(Messages.issue(for: error, mode: state.mode))
     }
 }
 
 // MARK: Inert dependencies for `fixture`
 
 private struct InertEngine: ParaphraseService {
-    func paraphrase(_ text: String, mode: ParaphraseMode) -> AsyncThrowingStream<String, Error> {
+    func paraphrase(
+        _ text: String, mode: ParaphraseMode, translationLanguage: TranslationLanguage
+    ) -> AsyncThrowingStream<String, Error> {
         AsyncThrowingStream { $0.finish() }
     }
     func setConfiguration(_ configuration: ServerConfiguration) async {}

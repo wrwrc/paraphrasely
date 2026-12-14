@@ -2,7 +2,7 @@
 
 ## What it is
 
-Paraphrasely is a native macOS menu-bar app written in Swift. It works like a small Grammarly for rewriting, using a language model server that is already running on your Mac. Select text in any app, press the global shortcut, and a floating panel appears beside the selection and streams a paraphrase. You can put the result in place of the selection, copy it, try again, or switch to another mode.
+Paraphrasely is a native macOS menu-bar app written in Swift. It works like a small Grammarly for rewriting, using a language model server that is already running on your Mac. Select text in any app, press the global shortcut, and a floating panel appears beside the selection and streams a paraphrase. You can put the result in place of the selection, copy it, try again, or switch to another mode. One of the modes translates between English and a language you choose.
 
 ## Requirements
 
@@ -56,14 +56,16 @@ The app lives in the menu bar and has no Dock icon. The menu has Paraphrase Sele
 
 1. Select text in any app and press the global shortcut. The default is ⌃⌥P.
 2. A floating panel appears beside the selection and streams a paraphrase. The panel does not take focus from the app you are in, and it can be dragged.
-3. Choose a mode with the chips: Rephrase, Formal, Casual, Shorter, Longer, Fix grammar. Choosing another mode restarts the paraphrase.
+3. Choose a mode with the chips: Rephrase, Formal, Casual, Shorter, Longer, Fix grammar, Translate. Choosing another mode restarts the paraphrase.
 4. Use the result:
    - Replace (Return) puts the result in place of the selection.
    - Copy (⌘C) copies the result.
    - Try again (⌘R) asks the model for another version.
    - Close (Esc) closes the panel.
 
-"Show changes" shows the finished result as a word diff against the original: removed words are struck through in red and inserted words are green. The diff also reads without colour.
+"Show changes" shows the finished result as a word diff against the original: removed words are struck through in red and inserted words are green. The diff also reads without colour. It is not offered in Translate, where nearly every word differs; your choice is kept for the other modes.
+
+Translate works between English and one other language, set in Settings. Your pick wins; until you pick, it is the first of your Mac's preferred languages that is on the list (other than English), else Traditional Chinese (Taiwan). Nothing is saved until you pick one. Text that is mainly in that language is translated into English; any other text, whether English, a third language or text the app can't place, is translated into that language. Chinese in either script counts as one language, and mixed text goes by its main language. The language is detected on the Mac, with the system's NaturalLanguage framework, before anything is sent to the server.
 
 The panel stays open until you close it with Esc, the close button, the shortcut again, or a successful Replace.
 
@@ -85,6 +87,7 @@ Paraphrasely reads the selection through the Accessibility API. In apps that don
 - Warning: shown when the server address is not on this Mac (not localhost, 127.x or ::1), because the text then leaves the Mac.
 - Shortcut: click the recorder and press the new combination. It needs ⌃, ⌥ or ⌘, or a function key. If another app holds the combination you are told and the old shortcut stays.
 - Default mode.
+- Translation language: the language Translate mode pairs with English, chosen from a fixed list. Your pick wins; until you pick, it is the first of your Mac's preferred languages that is on the list (other than English), else Traditional Chinese (Taiwan). Nothing is saved until you pick one.
 - Whether Show changes starts on.
 - Accessibility: the current state, with a button to open System Settings.
 
@@ -96,7 +99,7 @@ Everything is saved in UserDefaults (domain `app.paraphrasely.Paraphrasely`) and
 
 Every script builds with Xcode's toolchain, chosen through `DEVELOPER_DIR`: one you set is used; otherwise the active developer directory if it is an Xcode; otherwise `/Applications/Xcode.app`; and if there is no Xcode the script stops and says so. None of this changes `xcode-select`.
 
-Alongside the example tests, some tests state a rule "for any input" and check it against many generated inputs: the word diff rebuilds both texts, the SSE parser and the output cleaner give the same result however the stream is chunked, input preparation splits whitespace exactly, hotkeys round-trip and display modifiers in order, the selection service always restores the pasteboard and never reads a password field, panel placement stays on one screen, and the panel model offers Replace only for a complete result and resets on close. They use `Packages/PropertyKit`, a small engine in this repository (a seeded generator, input generators and a runner; no third-party package) that all three test targets share. Inside a property, check with `ensure` and `ensureEqual` from PropertyKit, not `#expect`, so a failure carries the seed.
+Alongside the example tests, some tests state a rule "for any input" and check it against many generated inputs: the word diff rebuilds both texts, the SSE parser and the output cleaner give the same result however the stream is chunked, input preparation splits whitespace exactly, hotkeys round-trip and display modifiers in order, the selection service always restores the pasteboard and never reads a password field, panel placement stays on one screen, the translation direction is always English or the chosen language (the same for both Chinese choices), and the panel model offers Replace only for a complete result and resets on close. They use `Packages/PropertyKit`, a small engine in this repository (a seeded generator, input generators and a runner; no third-party package) that all three test targets share. Inside a property, check with `ensure` and `ensureEqual` from PropertyKit, not `#expect`, so a failure carries the seed.
 
 The seed is fixed by default, so every run of `scripts/test.sh` checks the same 100 cases per property. A failure prints the property, the case number, the seed, where the property is, the input, the reason and a line to reproduce it:
 
@@ -139,6 +142,9 @@ The rules are in `.swift-format` at the repository root: the tool's defaults wit
 - There is one shortcut.
 - Plain `http://` works for addresses on this Mac, for IP addresses and for local names, but macOS (App Transport Security) refuses plain http to a public host name; use `https://` for those. When that happens the panel shows the system's App Transport Security message.
 - Long passages are limited by the model's context.
+- Japanese written only in kanji, with no kana, is taken for Chinese.
+- A very short phrase that mixes a few Chinese characters with several English words goes by the English, so it can be translated into Chinese.
+- The word diff is not offered for translations.
 - When your selection does not begin with a quotation mark and the rewrite opens with a quotation that is not closed on its first line (or within its first 200 characters), the opening mark is dropped and the closing one stays: the app takes such a quote for one the model wrapped around the whole text.
 
 ## Project layout
@@ -149,7 +155,7 @@ The rules are in `.swift-format` at the repository root: the tool's defaults wit
 - `Sources/Paraphrasely`: the entry point.
 - `Sources/ParaphraselyPreviews`: the off-screen preview renderer.
 - `Tests/ParaphraselyCoreTests`: tests for the core.
-- `Packages/ParaphraseKit`: the engine for the model server. It also has a `paraphrase` command-line tool that paraphrases text given as an argument or on standard input (options include `--mode`, `--base-url`, `--model`, `--diff`, `--list-models` and `--timing`).
+- `Packages/ParaphraseKit`: the engine for the model server. It also has a `paraphrase` command-line tool that paraphrases text given as an argument or on standard input (options include `--mode` (which includes `translate`), `--language` (the translation language), `--base-url`, `--model`, `--diff`, `--list-models` and `--timing`).
 - `Packages/SelectionKit`: the global hotkey, the Accessibility permission, and selection capture and replace. It also has a `selection-probe` tool with `status`, `capture` and `replace` commands. `capture` and `replace` read and write the selection of the front app, so run them only when you mean to.
 - `Packages/PropertyKit`: the property-test engine (seeded generator, input generators and a runner). Only the test targets use it; no app code depends on it.
 - `.swift-format`: the formatting and lint rules that `scripts/lint.sh` applies.

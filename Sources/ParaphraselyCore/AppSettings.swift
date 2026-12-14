@@ -12,6 +12,7 @@ public final class AppSettings {
         static let hotkey = "hotkey"
         static let defaultMode = "defaultMode"
         static let showChangesByDefault = "showChangesByDefault"
+        static let translationLanguage = "translationLanguage"
     }
 
     /// The address of the model server, as typed (normalized when set through `SettingsModel`).
@@ -45,10 +46,21 @@ public final class AppSettings {
         didSet { defaults.set(showChangesByDefault, forKey: Key.showChangesByDefault) }
     }
 
+    /// The language Translate mode pairs with English: text in it goes into English, other text
+    /// goes into it.
+    public var translationLanguage: TranslationLanguage {
+        didSet { defaults.set(translationLanguage.rawValue, forKey: Key.translationLanguage) }
+    }
+
     @ObservationIgnored private let defaults: UserDefaults
 
-    /// Reads the stored values; anything missing or unreadable falls back to its default.
-    public init(defaults: UserDefaults = .standard) {
+    /// Reads the stored values; anything missing or unreadable falls back to its default. The
+    /// translation language falls back to the first of `preferredLanguages` that is offered, and
+    /// is not stored until the person picks.
+    public init(
+        defaults: UserDefaults = .standard,
+        preferredLanguages: [String] = Locale.preferredLanguages
+    ) {
         self.defaults = defaults
         serverAddress =
             defaults.string(forKey: Key.serverAddress)
@@ -61,6 +73,10 @@ public final class AppSettings {
             defaults.string(forKey: Key.defaultMode)
             .flatMap(ParaphraseMode.init(rawValue:)) ?? .rephrase
         showChangesByDefault = defaults.bool(forKey: Key.showChangesByDefault)
+        translationLanguage =
+            defaults.string(forKey: Key.translationLanguage)
+            .flatMap(TranslationLanguage.init(rawValue:))
+            ?? TranslationLanguage.preferred(from: preferredLanguages)
     }
 
     /// The engine configuration the stored address and model make; the default address when the

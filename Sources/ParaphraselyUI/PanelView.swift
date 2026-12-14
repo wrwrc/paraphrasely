@@ -47,7 +47,7 @@ public struct PanelView: View {
     // MARK: Header
 
     private var header: some View {
-        HStack(spacing: 3) {
+        HStack(spacing: 2) {
             ForEach(ParaphraseMode.allCases, id: \.self) { mode in
                 ModeChip(title: mode.displayName, isSelected: state.mode == mode) {
                     model.selectMode(mode)
@@ -58,7 +58,7 @@ public struct PanelView: View {
                 Image(systemName: "xmark")
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(.secondary)
-                    .frame(width: 22, height: 22)
+                    .frame(width: 20, height: 22)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -72,13 +72,17 @@ public struct PanelView: View {
     private var composeSection: some View {
         VStack(alignment: .trailing, spacing: 8) {
             ComposeEditor(
-                text: Binding(get: { state.composeText }, set: { model.setComposeText($0) }))
-            Button("Paraphrase", action: model.paraphraseCompose)
+                text: Binding(get: { state.composeText }, set: { model.setComposeText($0) }),
+                placeholder: state.mode == .translate
+                    ? "Type or paste text to translate" : "Type or paste text to paraphrase")
+            Button(composeVerb, action: model.paraphraseCompose)
                 .buttonStyle(.prominent)
                 .disabled(state.composeText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                .help("Paraphrase (⌘Return)")
+                .help("\(composeVerb) (⌘Return)")
         }
     }
+
+    private var composeVerb: String { state.mode == .translate ? "Translate" : "Paraphrase" }
 
     // MARK: Result
 
@@ -177,7 +181,7 @@ public struct PanelView: View {
     // MARK: Footer
 
     private var showsChangesToggle: Bool {
-        state.phase == .streaming || !state.result.isEmpty
+        state.canShowChanges && (state.phase == .streaming || !state.result.isEmpty)
     }
 
     private var footer: some View {
@@ -245,11 +249,11 @@ private struct ModeChip: View {
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 12, weight: .medium))
+                .font(.system(size: 11.5, weight: .medium))
                 .lineLimit(1)
                 .fixedSize()
                 .foregroundStyle(isSelected ? Color.white : Color.primary)
-                .padding(.horizontal, 7)
+                .padding(.horizontal, 5)
                 .padding(.vertical, 4)
                 .background(
                     Capsule().fill(isSelected ? Color.accentColor : Color.primary.opacity(0.07))
@@ -263,6 +267,7 @@ private struct ModeChip: View {
 
 private struct ComposeEditor: View {
     @Binding var text: String
+    let placeholder: String
 
     var body: some View {
         TextEditor(text: $text)
@@ -281,7 +286,7 @@ private struct ComposeEditor: View {
             )
             .overlay(alignment: .topLeading) {
                 if text.isEmpty {
-                    Text("Type or paste text to paraphrase")
+                    Text(placeholder)
                         .font(.system(size: 14))
                         .foregroundStyle(.tertiary)
                         .padding(.leading, 10)

@@ -107,7 +107,8 @@ struct PanelModelPropertyTests {
     /// - when the latest stream was ended by a cut-off, `canReplace` is false, however the
     ///   panel got there;
     /// - `canCopy` implies a non-empty result in phase `.done` or `.truncated`;
-    /// - `diffSegments` is non-nil only when changes are shown and the phase is `.done`;
+    /// - `diffSegments` is non-nil only when changes can be shown (never in Translate), are on and
+    ///   the phase is `.done`;
     /// - when the engine finishes a streaming request (alone or after a last chunk) that has a
     ///   capture and a non-empty result, Replace is offered afterwards;
     /// - a Replace step writes to the selection exactly when `canReplace` held before it, and
@@ -138,7 +139,11 @@ struct PanelModelPropertyTests {
                 }
                 if state.diffSegments != nil {
                     try ensure(
-                        state.showChanges && state.phase == .done, "diff shown too early")
+                        state.canShowChanges && state.showChanges && state.phase == .done,
+                        "diff shown too early")
+                }
+                if state.mode == .translate {
+                    try ensure(state.diffSegments == nil, "diff shown in Translate mode")
                 }
                 var finishes = false
                 if case .finish = step { finishes = true }

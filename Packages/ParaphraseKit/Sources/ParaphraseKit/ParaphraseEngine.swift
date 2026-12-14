@@ -94,12 +94,15 @@ public actor ParaphraseEngine {
     /// the input's leading and trailing whitespace carried over. The stream fails with a
     /// `ParaphraseError`. Cancelling the consumer cancels the request.
     public nonisolated func paraphrase(
-        _ text: String, mode: ParaphraseMode = .rephrase
+        _ text: String, mode: ParaphraseMode = .rephrase,
+        translationLanguage: TranslationLanguage
     ) -> AsyncThrowingStream<String, Error> {
         AsyncThrowingStream { continuation in
             let task = Task {
                 do {
-                    try await self.run(text, mode: mode, continuation: continuation)
+                    try await self.run(
+                        text, mode: mode, translationLanguage: translationLanguage,
+                        continuation: continuation)
                     continuation.finish()
                 } catch {
                     continuation.finish(throwing: error)
@@ -112,6 +115,7 @@ public actor ParaphraseEngine {
     private func run(
         _ text: String,
         mode: ParaphraseMode,
+        translationLanguage: TranslationLanguage,
         continuation: AsyncThrowingStream<String, Error>.Continuation
     ) async throws(ParaphraseError) {
         // Empty input must never reach the server.
@@ -120,15 +124,17 @@ public actor ParaphraseEngine {
         let context = model.contextTokens ?? ParaphraseLimits.defaultContextTokens
         let input = try InputPreparation.prepare(text, maxInputTokens: Self.maxInput(for: model))
         let estimate = input.estimatedTokens
+        // A translation can cost several real tokens per estimated one (English into Thai, Hindi
+        // or Chinese), so Translate mode gets a larger share of the room.
+        let wanted =
+            mode == .translate ? max(512, estimate * 4 + 256) : max(256, estimate * 3 + 128)
         let maxTokens = max(
-            64,
-            min(
-                context - ParaphraseLimits.promptOverheadTokens - estimate,
-                max(256, estimate * 3 + 128)))
+            64, min(context - ParaphraseLimits.promptOverheadTokens - estimate, wanted))
         let configuration = self.configuration
         let stream = client.streamChat(
             model: model.id,
-            messages: PromptBuilder.messages(for: input.core, mode: mode),
+            messages: PromptBuilder.messages(
+                for: input.core, mode: mode, translationLanguage: translationLanguage),
             sampling: configuration.sampling,
             maxTokens: maxTokens)
         var cleaner = StreamingOutputCleaner(input: input)

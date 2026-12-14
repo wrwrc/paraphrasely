@@ -15,7 +15,7 @@ struct SettingsTests {
     @Test func defaultsAreExact() {
         let (defaults, name) = suite()
         defer { defaults.removePersistentDomain(forName: name) }
-        let settings = AppSettings(defaults: defaults)
+        let settings = AppSettings(defaults: defaults, preferredLanguages: ["en-US"])
         #expect(settings.serverAddress == "http://127.0.0.1:8000")
         #expect(settings.modelName == nil)
         #expect(settings.hotkey == Hotkey.defaultHotkey)
@@ -28,7 +28,7 @@ struct SettingsTests {
     @Test func everyValueRoundTrips() {
         let (defaults, name) = suite()
         defer { defaults.removePersistentDomain(forName: name) }
-        let settings = AppSettings(defaults: defaults)
+        let settings = AppSettings(defaults: defaults, preferredLanguages: ["en-US"])
         let hotkey = Hotkey(keyCode: 0x60, modifiers: [.command, .shift])
         settings.serverAddress = "https://example.com:9000"
         settings.modelName = "my-model"
@@ -36,7 +36,7 @@ struct SettingsTests {
         settings.defaultMode = .fixGrammar
         settings.showChangesByDefault = true
 
-        let fresh = AppSettings(defaults: defaults)
+        let fresh = AppSettings(defaults: defaults, preferredLanguages: ["en-US"])
         #expect(fresh.serverAddress == "https://example.com:9000")
         #expect(fresh.modelName == "my-model")
         #expect(fresh.hotkey == hotkey)
@@ -46,7 +46,7 @@ struct SettingsTests {
         #expect(fresh.serverConfiguration.modelName == "my-model")
 
         settings.modelName = nil
-        #expect(AppSettings(defaults: defaults).modelName == nil)
+        #expect(AppSettings(defaults: defaults, preferredLanguages: ["en-US"]).modelName == nil)
     }
 
     @Test func unreadableStoredValuesFallBackToDefaults() {
@@ -55,7 +55,7 @@ struct SettingsTests {
         defaults.set(Data("junk".utf8), forKey: "hotkey")
         defaults.set("nonsense", forKey: "defaultMode")
         defaults.set("ftp://nope", forKey: "serverAddress")
-        let settings = AppSettings(defaults: defaults)
+        let settings = AppSettings(defaults: defaults, preferredLanguages: ["en-US"])
         #expect(settings.hotkey == Hotkey.defaultHotkey)
         #expect(settings.defaultMode == .rephrase)
         #expect(settings.serverConfiguration.baseURL == ServerConfiguration.defaultBaseURL)
@@ -177,7 +177,7 @@ struct SettingsTests {
         #expect(h.settingsModel.setHotkey(hotkey))
         #expect(h.registrar.hotkey == hotkey)
         #expect(h.settings.hotkey == hotkey)
-        #expect(AppSettings(defaults: h.defaults).hotkey == hotkey)
+        #expect(AppSettings(defaults: h.defaults, preferredLanguages: ["en-US"]).hotkey == hotkey)
         #expect(h.settingsModel.hotkeyError == nil)
     }
 
@@ -203,7 +203,9 @@ struct SettingsTests {
         h.registrar.error = .registrationFailed(-9878)
         #expect(!h.settingsModel.setHotkey(candidate))
         #expect(h.settingsModel.hotkeyError == "macOS refused the shortcut (error -9878).")
-        #expect(AppSettings(defaults: h.defaults).hotkey == Hotkey.defaultHotkey)
+        #expect(
+            AppSettings(defaults: h.defaults, preferredLanguages: ["en-US"]).hotkey
+                == Hotkey.defaultHotkey)
 
         h.registrar.error = nil
         #expect(h.settingsModel.setHotkey(candidate))
@@ -215,7 +217,7 @@ struct SettingsTests {
         defer { h.cleanup() }
         h.settingsModel.setDefaultMode(.casual)
         h.settingsModel.setShowChangesByDefault(true)
-        let fresh = AppSettings(defaults: h.defaults)
+        let fresh = AppSettings(defaults: h.defaults, preferredLanguages: ["en-US"])
         #expect(fresh.defaultMode == .casual)
         #expect(fresh.showChangesByDefault)
     }
@@ -262,7 +264,8 @@ struct SettingsTests {
         defer { defaults.removePersistentDomain(forName: name) }
         let engine = FakeEngine()
         let model = SettingsModel(
-            settings: AppSettings(defaults: defaults), engine: engine, registrar: FakeRegistrar())
+            settings: AppSettings(defaults: defaults, preferredLanguages: ["en-US"]),
+            engine: engine, registrar: FakeRegistrar())
         let list = [ServerModel(id: "m1"), ServerModel(id: "m2")]
         model.showFixture(connection: .ready(model: list[0]), models: list, isChecking: true)
         #expect(model.connection == .ready(model: list[0]))
@@ -322,5 +325,102 @@ struct SettingsTests {
         #expect(Messages.connectionDetail(.unreachable(baseURL: url, reason: "")) == nil)
         #expect(Messages.connectionDetail(.noChatModel(offered: [])) == nil)
         #expect(Messages.connectionDetail(nil) == nil)
+    }
+
+    // MARK: Translation language
+
+    @Test(arguments: [
+        (["en-US"], TranslationLanguage.traditionalChinese),
+        (["en-US", "ja-JP"], TranslationLanguage.japanese),
+    ])
+    func translationLanguageDefaultsFromPreferredLanguages(
+        preferred: [String], expected: TranslationLanguage
+    ) {
+        let (defaults, name) = suite()
+        defer { defaults.removePersistentDomain(forName: name) }
+        let settings = AppSettings(defaults: defaults, preferredLanguages: preferred)
+        #expect(settings.translationLanguage == expected)
+        #expect(defaults.object(forKey: "translationLanguage") == nil)
+    }
+
+    @Test func storedTranslationLanguageBeatsPreferredLanguages() {
+        let (defaults, name) = suite()
+        defer { defaults.removePersistentDomain(forName: name) }
+        defaults.set("de", forKey: "translationLanguage")
+        let settings = AppSettings(defaults: defaults, preferredLanguages: ["ja-JP"])
+        #expect(settings.translationLanguage == .german)
+    }
+
+    @Test func storedPickBeatsPreferredLanguage() {
+        let (defaults, name) = suite()
+        defer { defaults.removePersistentDomain(forName: name) }
+        defaults.set("fr", forKey: "translationLanguage")
+        let settings = AppSettings(defaults: defaults, preferredLanguages: ["ja-JP"])
+        #expect(settings.translationLanguage == .french)
+    }
+
+    @Test func pickSurvivesAChangeOfPreferredLanguages() {
+        let (defaults, name) = suite()
+        defer { defaults.removePersistentDomain(forName: name) }
+        let model = SettingsModel(
+            settings: AppSettings(defaults: defaults, preferredLanguages: ["ja-JP"]),
+            engine: FakeEngine(), registrar: FakeRegistrar())
+        model.setTranslationLanguage(.french)
+        let fresh = AppSettings(defaults: defaults, preferredLanguages: ["ko-KR"])
+        #expect(fresh.translationLanguage == .french)
+    }
+
+    @Test func pickEqualToTheCurrentDefaultIsStored() {
+        let (defaults, name) = suite()
+        defer { defaults.removePersistentDomain(forName: name) }
+        let settings = AppSettings(defaults: defaults, preferredLanguages: ["ja-JP"])
+        #expect(settings.translationLanguage == .japanese)
+        let model = SettingsModel(
+            settings: settings, engine: FakeEngine(), registrar: FakeRegistrar())
+        model.setTranslationLanguage(.japanese)
+        #expect(defaults.object(forKey: "translationLanguage") as? String == "ja")
+        let fresh = AppSettings(defaults: defaults, preferredLanguages: ["ko-KR"])
+        #expect(fresh.translationLanguage == .japanese)
+    }
+
+    @Test func translationLanguageRoundTripsAsItsTag() {
+        let (defaults, name) = suite()
+        defer { defaults.removePersistentDomain(forName: name) }
+        let settings = AppSettings(defaults: defaults, preferredLanguages: ["en-US"])
+        settings.translationLanguage = .japanese
+        #expect(defaults.object(forKey: "translationLanguage") as? String == "ja")
+        #expect(
+            AppSettings(defaults: defaults, preferredLanguages: ["en-US"]).translationLanguage
+                == .japanese)
+    }
+
+    @Test func unknownTranslationLanguageFallsBackWithoutWritingBack() {
+        let (defaults, name) = suite()
+        defer { defaults.removePersistentDomain(forName: name) }
+        defaults.set("klingon", forKey: "translationLanguage")
+        let settings = AppSettings(defaults: defaults, preferredLanguages: ["fr-FR"])
+        #expect(settings.translationLanguage == .french)
+        #expect(defaults.object(forKey: "translationLanguage") as? String == "klingon")
+    }
+
+    @Test func translateDefaultModeRoundTrips() {
+        let (defaults, name) = suite()
+        defer { defaults.removePersistentDomain(forName: name) }
+        AppSettings(defaults: defaults, preferredLanguages: ["en-US"]).defaultMode = .translate
+        #expect(defaults.object(forKey: "defaultMode") as? String == "translate")
+        #expect(
+            AppSettings(defaults: defaults, preferredLanguages: ["en-US"]).defaultMode == .translate
+        )
+    }
+
+    @Test func settingTheTranslationLanguageLeavesTheEngineAlone() async {
+        let h = Harness()
+        defer { h.cleanup() }
+        h.settingsModel.setTranslationLanguage(.german)
+        await h.settingsModel.waitUntilSettled()
+        #expect(h.settings.translationLanguage == .german)
+        #expect(h.defaults.object(forKey: "translationLanguage") as? String == "de")
+        #expect(h.engine.configurations.isEmpty)
+        #expect(h.engine.checkCount == 0)
     }
 }

@@ -8,6 +8,7 @@ public enum ParaphraseMode: String, CaseIterable, Sendable, Codable {
     case shorter
     case longer
     case fixGrammar = "fix-grammar"
+    case translate
 
     /// A short label for menus and buttons.
     public var displayName: String {
@@ -18,6 +19,7 @@ public enum ParaphraseMode: String, CaseIterable, Sendable, Codable {
         case .shorter: "Shorter"
         case .longer: "Longer"
         case .fixGrammar: "Fix grammar"
+        case .translate: "Translate"
         }
     }
 }
