@@ -179,3 +179,9 @@ func textWithoutLettersGoesIntoTheChosenLanguage(text: String) {
 func katakanaMiddleDotInAChineseNameIsNotKana(text: String, chosen: TranslationLanguage) {
     #expect(target(text, chosen) == .english)
 }
+
+@Test func fullWidthPaddingAroundMixedTextDoesNotChangeTheTarget() {
+    let padding = "\u{3000}\u{3000}\n\r\n"
+    let text = "nE地M "
+    #expect(target(padding + text + padding, .japanese) == target(text, .japanese))
+}

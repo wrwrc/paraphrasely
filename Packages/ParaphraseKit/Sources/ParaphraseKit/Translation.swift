@@ -150,7 +150,8 @@ public enum TranslationTarget: Sendable, Equatable {
 public enum TranslationDirection {
     /// `.english` when the dominant language of `text` is `language` (Chinese counts as one
     /// language in either script), otherwise `.language(language)`. Text with no letters, or
-    /// whose language cannot be told, goes into `language`. Detection is local.
+    /// whose language cannot be told, goes into `language`. Whitespace around the text is
+    /// ignored. Detection is local.
     ///
     /// How the language is told:
     /// 1. Letters are counted by script: Han ideographs, kana and Hangul characters, and other
@@ -171,10 +172,19 @@ public enum TranslationDirection {
     public static func target(
         for text: String, pairedWith language: TranslationLanguage
     ) -> TranslationTarget {
+        let text = trimmingWhitespace(text)
         let tally = LetterTally(text)
         guard tally.hasLetters else { return .language(language) }
         let detected = detect(text, tally: tally, chosen: language)
         return detected == .chosen ? .english : .language(language)
+    }
+
+    /// `text` without leading and trailing whitespace (`Character.isWhitespace`).
+    private static func trimmingWhitespace(_ text: String) -> String {
+        guard let first = text.firstIndex(where: { !$0.isWhitespace }),
+            let last = text.lastIndex(where: { !$0.isWhitespace })
+        else { return "" }
+        return String(text[first...last])
     }
 
     private enum Verdict { case chosen, other }
