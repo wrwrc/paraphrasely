@@ -8,7 +8,8 @@ A macOS menu-bar app: select text in any app, press a global shortcut, and a mod
 2. `scripts/lint.sh`: exits 0. `scripts/lint.sh --fix` reformats in place; a finding it leaves behind needs a code change.
 3. `scripts/test.sh`: exits 0 and prints a non-zero test count for each of the four packages. Always go through this script: it checks each package's count and fails a run with no summary, which a green plain `swift test` does not. Under the Command Line Tools, plain `swift test` runs a package's tests but cannot build the root. To run a subset: `scripts/swift.sh test --package-path <package> --filter <name>`.
 4. A view changed: run `scripts/previews.sh`, then look at every PNG in `build/previews/`, light and dark. A new panel or settings state gets a fixture in `Sources/ParaphraselyPreviews` first.
-5. Behaviour that needs a live session (the hotkey firing, capture and replace in real apps, key handling in the panel): report it as unverified. The owner tries it.
+5. The icon changed: run `scripts/icon-previews.sh`, then look at every PNG in `build/icon-previews/`, every appearance.
+6. Behaviour that needs a live session (the hotkey firing, capture and replace in real apps, key handling in the panel): report it as unverified. The owner tries it.
 
 ## Property tests
 
@@ -47,6 +48,7 @@ Requests to Apple's on-device model do not touch the owner's server. Unit tests 
 - `Packages/SelectionKit`: the hotkey, the Accessibility permission, reading and replacing the selection. AppKit and Carbon, no views.
 - `Sources/ParaphraselyCore`: the panel's state machine, settings, and the wording of every failure and status message (`Messages.swift`). No AppKit or SwiftUI, so all of it is tested without a window. Behaviour goes here.
 - `Sources/ParaphraselyUI`: SwiftUI views and AppKit windows, kept thin over Core.
+- `Resources/AppIcon.icon`: the app icon, an Icon Composer document that `scripts/bundle.sh` compiles. Edited by hand, three things cannot be guessed: every layer SVG is authored at 1024 × 1024 with a 1024 viewBox, because the image's own size sets its placement; unknown keys and missing image files are ignored silently, so a typo shows only in the render; a plain key beats its `-specializations` form. The menu-bar glyph is drawn separately, in code, in `Sources/ParaphraselyUI/MenuBarIcon.swift`, so a change to the mark is made in both places.
 - `Packages/PropertyKit`: the property-test engine. Test targets only depend on it, and it builds without the test flags, so it stays free of `import Testing`.
 
 ## Conventions

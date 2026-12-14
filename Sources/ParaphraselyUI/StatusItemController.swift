@@ -26,10 +26,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         super.init()
 
         if let button = statusItem.button {
-            let image = NSImage(
-                systemSymbolName: "wand.and.stars", accessibilityDescription: "Paraphrasely")
-            image?.isTemplate = true
-            button.image = image
+            button.image = MenuBarIcon.makeImage()
             button.setAccessibilityLabel("Paraphrasely")
         }
 

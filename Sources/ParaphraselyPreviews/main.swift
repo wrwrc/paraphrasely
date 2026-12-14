@@ -138,6 +138,7 @@ func run() throws {
         SettingsView(model: oldSystem, accessibility: AccessibilityStatus(check: { true })),
         name: "settings-apple-old-system", backdrop: .window)
 
+    try render(MenuBarIconPreview(), name: "menubar-icon", backdrop: .window)
     try render(
         OnboardingView(
             status: AccessibilityStatus(check: { false }), hotkey: "⌃⌥P", onClose: {}),

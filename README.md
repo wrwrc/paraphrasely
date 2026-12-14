@@ -19,6 +19,8 @@ The script signs the app with the identity in `CODESIGN_IDENTITY` if that is set
 
 For development, `scripts/swift.sh build` and `scripts/swift.sh run Paraphrasely` also work (`scripts/swift.sh` runs `swift` with Xcode's toolchain). The bare binary runs, but Accessibility is then granted to the terminal binary path rather than to an app, so prefer the bundle.
 
+The app icon's source is `Resources/AppIcon.icon`, an Icon Composer document that `scripts/bundle.sh` compiles into the app. To edit it, open it in Icon Composer, which ships with Xcode. `scripts/icon-previews.sh` renders it in every appearance and size into `build/icon-previews/`.
+
 ## Granting Accessibility
 
 Paraphrasely needs Accessibility access to read the text you have selected and to put the rewrite back. It uses it for nothing else.
@@ -53,7 +55,7 @@ If that command lists 0 valid identities, or signing fails with `unable to build
 
 ## Using it
 
-The app lives in the menu bar and has no Dock icon. The menu has Paraphrase Selection (with the shortcut shown), a line with the connection state (the source in use, or why it is unavailable: the model's name or that the server can't be reached, or Apple's model's state), Settings…, and Quit.
+The app lives in the menu bar and has no Dock icon; its menu bar icon is a one-colour version of the app icon's mark, the pilcrow. The menu has Paraphrase Selection (with the shortcut shown), a line with the connection state (the source in use, or why it is unavailable: the model's name or that the server can't be reached, or Apple's model's state), Settings…, and Quit.
 
 1. Select text in any app and press the global shortcut. The default is ⌃⌥P.
 2. A floating panel appears beside the selection and streams a paraphrase. The panel does not take focus from the app you are in, and it can be dragged. It opens below the selection when the panel at its full height (about 480 points) fits there, otherwise above, and when neither side has room, on the side with more; it grows away from the selection as the rewrite streams in. It stays clear of the Dock and the menu bar, and a panel you drag stays where you put it.
@@ -141,7 +143,6 @@ The rules are in `.swift-format` at the repository root: the tool's defaults wit
 - Secure Keyboard Entry, when turned on anywhere (for example by Terminal or a password manager), blocks the ⌘C and ⌘V fallback. Apps that need the fallback can't be used while it is on, and the app says so.
 - Apps that don't expose their selection through Accessibility (some Electron apps, some terminals, web content in some browsers) use the clipboard path. It is slower, up to half a second, and Replace pastes.
 - The panel may open at the mouse when the app doesn't report where the selection is, and it still stays inside the screen, clear of the Dock.
-- There is no custom icon. The menu bar uses an SF Symbol.
 - There is no launch at login. Add the app yourself in System Settings > General > Login Items.
 - There is one shortcut.
 - Plain `http://` works for addresses on this Mac, for IP addresses and for local names, but macOS (App Transport Security) refuses plain http to a public host name; use `https://` for those. When that happens the panel shows the system's App Transport Security message.
@@ -166,5 +167,6 @@ The rules are in `.swift-format` at the repository root: the tool's defaults wit
 - `Packages/ParaphraseKit`: the engines: `ParaphraseEngine` for the model server and `OnDeviceEngine` for Apple's on-device model. It also has a `paraphrase` command-line tool that paraphrases text given as an argument or on standard input (options include `--mode` (which includes `translate`), `--language` (the translation language), `--source` (`server`, the default, or `apple`; with `apple`, `--base-url`, `--model` and `--list-models` are refused because they apply to the server only), `--max-output-tokens` (with `--source apple` only: caps the output limit, a testing aid for forcing a cut-off), `--base-url`, `--model`, `--diff`, `--list-models` and `--timing`).
 - `Packages/SelectionKit`: the global hotkey, the Accessibility permission, and selection capture and replace. It also has a `selection-probe` tool with `status`, `capture` and `replace` commands. `capture` and `replace` read and write the selection of the front app, so run them only when you mean to.
 - `Packages/PropertyKit`: the property-test engine (seeded generator, input generators and a runner). Only the test targets use it; no app code depends on it.
+- `Resources/`: `AppIcon.icon`, the app icon's Icon Composer document.
 - `.swift-format`: the formatting and lint rules that `scripts/lint.sh` applies.
-- `scripts/`: build, test, lint and preview scripts, `toolchain.sh` (picks the toolchain the scripts share) and `swift.sh` (runs `swift` with it).
+- `scripts/`: build, test, lint and preview scripts (`previews.sh` for the views, `icon-previews.sh` for the icon), `toolchain.sh` (picks the toolchain the scripts share) and `swift.sh` (runs `swift` with it).

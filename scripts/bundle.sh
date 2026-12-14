@@ -25,6 +25,29 @@ for b in "$BIN_DIR"/*.bundle; do
 done
 shopt -u nullglob
 
+echo "==> Compiling the app icon"
+ICON_SRC="$ROOT/Resources/AppIcon.icon"
+if [[ ! -d "$ICON_SRC" ]]; then
+  echo "error: app icon source not found: $ICON_SRC" >&2
+  exit 1
+fi
+ICON_TMP="$(mktemp -d -t paraphrasely-icon)"
+trap 'rm -rf "$ICON_TMP"' EXIT
+ICON_PLIST="$ICON_TMP/partial.plist"
+if ! xcrun actool "$ICON_SRC" --compile "$APP/Contents/Resources" --app-icon AppIcon \
+  --platform macosx --target-device mac --minimum-deployment-target 14.0 \
+  --output-partial-info-plist "$ICON_PLIST" --output-format human-readable-text \
+  --notices --warnings --errors; then
+  echo "error: actool failed to compile $ICON_SRC" >&2
+  exit 1
+fi
+for f in Assets.car AppIcon.icns; do
+  if [[ ! -f "$APP/Contents/Resources/$f" ]]; then
+    echo "error: actool did not produce $f in $APP/Contents/Resources" >&2
+    exit 1
+  fi
+done
+
 printf 'APPL????' >"$APP/Contents/PkgInfo"
 
 cat >"$APP/Contents/Info.plist" <<'PLIST'
@@ -40,6 +63,10 @@ cat >"$APP/Contents/Info.plist" <<'PLIST'
 	<string>Paraphrasely</string>
 	<key>CFBundleExecutable</key>
 	<string>Paraphrasely</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
+	<key>CFBundleIconName</key>
+	<string>AppIcon</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
