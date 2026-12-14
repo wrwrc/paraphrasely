@@ -124,12 +124,8 @@ public actor ParaphraseEngine {
         let context = model.contextTokens ?? ParaphraseLimits.defaultContextTokens
         let input = try InputPreparation.prepare(text, maxInputTokens: Self.maxInput(for: model))
         let estimate = input.estimatedTokens
-        // A translation can cost several real tokens per estimated one (English into Thai, Hindi
-        // or Chinese), so Translate mode gets a larger share of the room.
-        let wanted =
-            mode == .translate ? max(512, estimate * 4 + 256) : max(256, estimate * 3 + 128)
-        let maxTokens = max(
-            64, min(context - ParaphraseLimits.promptOverheadTokens - estimate, wanted))
+        let maxTokens = ParaphraseLimits.maxOutputTokens(
+            estimatedInputTokens: estimate, contextTokens: context, mode: mode)
         let configuration = self.configuration
         let stream = client.streamChat(
             model: model.id,

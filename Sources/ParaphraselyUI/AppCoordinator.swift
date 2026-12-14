@@ -26,13 +26,14 @@ public final class AppCoordinator {
     public init() {
         let settings = AppSettings()
         let engine = ParaphraseEngine(configuration: settings.serverConfiguration)
+        let onDevice = OnDeviceEngine()
         let settingsModel = SettingsModel(
-            settings: settings, engine: engine, registrar: HotkeyCenter())
+            settings: settings, engine: engine, onDevice: onDevice, registrar: HotkeyCenter())
         let windows = AppWindows(settingsModel: settingsModel)
         let panelController = PanelController(windows: windows)
         let panelModel = PanelModel(
-            engine: engine, selection: SelectionService.live(), presenter: panelController,
-            clipboard: LiveClipboard(), settings: settings)
+            engine: engine, onDevice: onDevice, selection: SelectionService.live(),
+            presenter: panelController, clipboard: LiveClipboard(), settings: settings)
         panelController.attach(panelModel)
         settingsModel.onHotkey = { [panelModel] in panelModel.hotkeyPressed() }
 

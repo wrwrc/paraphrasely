@@ -18,6 +18,17 @@ private struct StubEngine: ParaphraseService {
     func chatModels() async throws(ParaphraseError) -> [ServerModel] { [] }
 }
 
+private struct StubOnDevice: OnDeviceService {
+    var isSystemSupported: Bool { true }
+    func availability() async -> OnDeviceAvailability { .available }
+    func supports(_ language: TranslationLanguage) async -> Bool { true }
+    func paraphrase(
+        _ text: String, mode: ParaphraseMode, translationLanguage: TranslationLanguage
+    ) -> AsyncThrowingStream<String, Error> {
+        AsyncThrowingStream { $0.finish() }
+    }
+}
+
 @MainActor private final class StubRegistrar: HotkeyRegistering {
     private(set) var hotkey: Hotkey?
     func register(_ hotkey: Hotkey, handler: @escaping @MainActor () -> Void) throws(HotkeyError) {
@@ -43,7 +54,8 @@ private struct StubEngine: ParaphraseService {
         let settings = AppSettings(defaults: defaults, preferredLanguages: ["en-US"])
         let windows = AppWindows(
             settingsModel: SettingsModel(
-                settings: settings, engine: StubEngine(), registrar: StubRegistrar()))
+                settings: settings, engine: StubEngine(), onDevice: StubOnDevice(),
+                registrar: StubRegistrar()))
         let environment = PanelEnvironment(
             screens: { [Self.visible] }, mouseLocation: { mouse },
             present: { _ in }, dismiss: { _ in })

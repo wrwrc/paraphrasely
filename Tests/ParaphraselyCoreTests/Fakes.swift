@@ -49,6 +49,8 @@ final class FakeEngine: ParaphraseService, @unchecked Sendable {
     private var gated: [CheckedContinuation<ConnectionStatus, Never>] = []
     private var gateChecksFlag = false
     private var checkCountValue = 0
+    private var chatModelsCountValue = 0
+    private var setConfigurationCountValue = 0
     private var modelsResult: [ServerModel] = []
     private var checkResultValue: ConnectionStatus = .noChatModel(offered: [])
 
@@ -56,6 +58,8 @@ final class FakeEngine: ParaphraseService, @unchecked Sendable {
     var streams: [StreamHandle] { lock.withLock { handles } }
     var configurations: [ServerConfiguration] { lock.withLock { configs } }
     var checkCount: Int { lock.withLock { checkCountValue } }
+    var chatModelsCount: Int { lock.withLock { chatModelsCountValue } }
+    var setConfigurationCount: Int { lock.withLock { setConfigurationCountValue } }
     var pendingChecks: Int { lock.withLock { gated.count } }
     var gateChecks: Bool {
         get { lock.withLock { gateChecksFlag } }
@@ -80,7 +84,10 @@ final class FakeEngine: ParaphraseService, @unchecked Sendable {
     }
 
     func setConfiguration(_ configuration: ServerConfiguration) async {
-        lock.withLock { configs.append(configuration) }
+        lock.withLock {
+            configs.append(configuration)
+            setConfigurationCountValue += 1
+        }
     }
 
     func checkConnection() async -> ConnectionStatus {
@@ -100,7 +107,68 @@ final class FakeEngine: ParaphraseService, @unchecked Sendable {
         continuation.resume(returning: status)
     }
 
-    func chatModels() async throws(ParaphraseError) -> [ServerModel] { models }
+    func chatModels() async throws(ParaphraseError) -> [ServerModel] {
+        lock.withLock { chatModelsCountValue += 1 }
+        return models
+    }
+}
+
+/// A fake of Apple's on-device model that records every call and hands out streams the test
+/// drives by hand.
+final class FakeOnDevice: OnDeviceService, @unchecked Sendable {
+    private let lock = NSLock()
+    private var handles: [StreamHandle] = []
+    private var availabilityCallCount = 0
+    private var supportsCalls: [TranslationLanguage] = []
+    private var supportedValue = Set(TranslationLanguage.allCases)
+    private var availabilityValue: OnDeviceAvailability = .available
+    private var systemSupportedValue = true
+
+    init(isSystemSupported: Bool = true) { systemSupportedValue = isSystemSupported }
+
+    var streams: [StreamHandle] { lock.withLock { handles } }
+    var availabilityCalls: Int { lock.withLock { availabilityCallCount } }
+    var supportsLanguages: [TranslationLanguage] { lock.withLock { supportsCalls } }
+    /// Every call of any kind, so "never called" is one check.
+    var totalCalls: Int {
+        lock.withLock { handles.count + availabilityCallCount + supportsCalls.count }
+    }
+    var availabilityResult: OnDeviceAvailability {
+        get { lock.withLock { availabilityValue } }
+        set { lock.withLock { availabilityValue = newValue } }
+    }
+    /// The languages the fake lists as supported.
+    var supportedLanguages: Set<TranslationLanguage> {
+        get { lock.withLock { supportedValue } }
+        set { lock.withLock { supportedValue = newValue } }
+    }
+    var isSystemSupported: Bool {
+        get { lock.withLock { systemSupportedValue } }
+        set { lock.withLock { systemSupportedValue = newValue } }
+    }
+
+    func availability() async -> OnDeviceAvailability {
+        lock.withLock {
+            availabilityCallCount += 1
+            return availabilityValue
+        }
+    }
+
+    func supports(_ language: TranslationLanguage) async -> Bool {
+        lock.withLock {
+            supportsCalls.append(language)
+            return supportedValue.contains(language)
+        }
+    }
+
+    func paraphrase(
+        _ text: String, mode: ParaphraseMode, translationLanguage: TranslationLanguage
+    ) -> AsyncThrowingStream<String, Error> {
+        let handle = StreamHandle(
+            text: text, mode: mode, translationLanguage: translationLanguage)
+        lock.withLock { handles.append(handle) }
+        return AsyncThrowingStream { handle.attach($0) }
+    }
 }
 
 @MainActor final class FakeSelection: SelectionProviding {
@@ -204,6 +272,7 @@ func makeCapture(
 @MainActor final class Harness {
     let log = EventLog()
     let engine = FakeEngine()
+    let onDevice = FakeOnDevice()
     let selection: FakeSelection
     let presenter: FakePresenter
     let clipboard = FakeClipboard()
@@ -223,9 +292,10 @@ func makeCapture(
         selection = FakeSelection(log: log, capture: capture)
         presenter = FakePresenter(log: log)
         model = PanelModel(
-            engine: engine, selection: selection, presenter: presenter, clipboard: clipboard,
-            settings: settings)
-        settingsModel = SettingsModel(settings: settings, engine: engine, registrar: registrar)
+            engine: engine, onDevice: onDevice, selection: selection, presenter: presenter,
+            clipboard: clipboard, settings: settings)
+        settingsModel = SettingsModel(
+            settings: settings, engine: engine, onDevice: onDevice, registrar: registrar)
     }
 
     func cleanup() { defaults.removePersistentDomain(forName: suiteName) }

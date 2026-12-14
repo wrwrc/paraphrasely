@@ -13,6 +13,7 @@ public final class AppSettings {
         static let defaultMode = "defaultMode"
         static let showChangesByDefault = "showChangesByDefault"
         static let translationLanguage = "translationLanguage"
+        static let modelSource = "modelSource"
     }
 
     /// The address of the model server, as typed (normalized when set through `SettingsModel`).
@@ -52,6 +53,12 @@ public final class AppSettings {
         didSet { defaults.set(translationLanguage.rawValue, forKey: Key.translationLanguage) }
     }
 
+    /// Where rewrites come from. Missing or unknown stored values mean the server; nothing is
+    /// stored until the person picks.
+    public var modelSource: ModelSource {
+        didSet { defaults.set(modelSource.rawValue, forKey: Key.modelSource) }
+    }
+
     @ObservationIgnored private let defaults: UserDefaults
 
     /// Reads the stored values; anything missing or unreadable falls back to its default. The
@@ -73,6 +80,9 @@ public final class AppSettings {
             defaults.string(forKey: Key.defaultMode)
             .flatMap(ParaphraseMode.init(rawValue:)) ?? .rephrase
         showChangesByDefault = defaults.bool(forKey: Key.showChangesByDefault)
+        modelSource =
+            defaults.string(forKey: Key.modelSource)
+            .flatMap(ModelSource.init(rawValue:)) ?? .server
         translationLanguage =
             defaults.string(forKey: Key.translationLanguage)
             .flatMap(TranslationLanguage.init(rawValue:))

@@ -15,6 +15,7 @@ struct LiveEngineTests {
         defer { defaults.removePersistentDomain(forName: defaultsName) }
         let model = PanelModel(
             engine: ParaphraseEngine(),
+            onDevice: FakeOnDevice(),
             selection: FakeSelection(log: log, capture: .failure(.nothingSelected)),
             presenter: FakePresenter(log: log),
             clipboard: FakeClipboard(),

@@ -15,6 +15,18 @@ struct FixtureEngine: ParaphraseService {
     func chatModels() async throws(ParaphraseError) -> [ServerModel] { [] }
 }
 
+/// An on-device service that answers with canned values and never touches a model.
+struct FixtureOnDevice: OnDeviceService {
+    var isSystemSupported = true
+    func availability() async -> OnDeviceAvailability { .available }
+    func supports(_ language: TranslationLanguage) async -> Bool { true }
+    func paraphrase(
+        _ text: String, mode: ParaphraseMode, translationLanguage: TranslationLanguage
+    ) -> AsyncThrowingStream<String, Error> {
+        AsyncThrowingStream { $0.finish() }
+    }
+}
+
 /// A registrar that accepts every shortcut and registers nothing.
 @MainActor final class FixtureRegistrar: HotkeyRegistering {
     private(set) var hotkey: Hotkey?
@@ -32,8 +44,13 @@ struct FixtureEngine: ParaphraseService {
 
     func tearDown() { defaults.removePersistentDomain(forName: name) }
 
-    func settings(address: String? = nil, modelName: String? = nil) -> AppSettings {
+    func settings(
+        address: String? = nil, modelName: String? = nil, source: ModelSource = .server,
+        translationLanguage: TranslationLanguage? = nil
+    ) -> AppSettings {
         let settings = AppSettings(defaults: defaults, preferredLanguages: ["en-US"])
+        settings.modelSource = source
+        if let translationLanguage { settings.translationLanguage = translationLanguage }
         if let address { settings.serverAddress = address }
         settings.modelName = modelName
         return settings
@@ -89,6 +106,13 @@ struct FixtureEngine: ParaphraseService {
                     + "Check that it is running, or change the address in Settings.",
                 actions: [.tryAgain, .openSettings]))
 
+        var appleOff = state(original: englishOriginal, result: "", phase: .idle)
+        appleOff.phase = .failed(
+            PanelIssue(
+                message: "Apple Intelligence is turned off. "
+                    + "Turn it on in System Settings > Apple Intelligence & Siri.",
+                actions: [.openSettings]))
+
         return [
             (
                 "panel-streaming",
@@ -130,6 +154,7 @@ struct FixtureEngine: ParaphraseService {
             ),
             ("panel-compose", compose),
             ("panel-error-unreachable", failed),
+            ("panel-error-apple-off", appleOff),
             (
                 "panel-truncated",
                 state(

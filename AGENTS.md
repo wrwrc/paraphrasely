@@ -23,7 +23,7 @@ A rule that holds for any input is stated as a property, beside the example test
 
 ## The live session is the owner's
 
-This app reaches into other apps, and it is developed on the Mac it runs on. Exercise capture, replace, the pasteboard and the hotkey through fakes behind the protocols that exist for this: `AccessibilityClient`, `PasteboardClient`, `KeyEventPoster` and `ApplicationClient` in SelectionKit; `ParaphraseService`, `SelectionProviding`, `PanelPresenting`, `ClipboardWriting` and `HotkeyRegistering` in the app. A pasteboard test uses `NSPasteboard(name:)` with a unique name. See the interface through the off-screen previews.
+This app reaches into other apps, and it is developed on the Mac it runs on. Exercise capture, replace, the pasteboard and the hotkey through fakes behind the protocols that exist for this: `AccessibilityClient`, `PasteboardClient`, `KeyEventPoster` and `ApplicationClient` in SelectionKit; `OnDeviceModel` in ParaphraseKit (the seam over FoundationModels); `ParaphraseService`, `OnDeviceService`, `SelectionProviding`, `PanelPresenting`, `ClipboardWriting` and `HotkeyRegistering` in the app. A pasteboard test uses `NSPasteboard(name:)` with a unique name. See the interface through the off-screen previews.
 
 Hard guardrails on the live session. An agent never:
 
@@ -35,13 +35,15 @@ Hard guardrails on the live session. An agent never:
 
 The owner may have the app running. Rebuilding under it is fine; quitting or relaunching it is theirs unless they ask.
 
-## The model server is the owner's
+## The model server and Apple's model are the owner's
 
 The engine talks to an OpenAI-compatible server it does not own, by default `http://127.0.0.1:8000`. Unit tests stub HTTP with `URLProtocol`. Live requests go one at a time and stay few; the opt-in live test is `PARAPHRASELY_LIVE_TEST=1 scripts/test.sh`. Starting, stopping or configuring a server, or downloading a model, is outside this project.
 
+Requests to Apple's on-device model do not touch the owner's server. Unit tests use a fake `OnDeviceModel` and never the real model. Live requests to it stay few, one at a time, on made-up text, through the CLI (`paraphrase --source apple`). Turning Apple Intelligence on or downloading its model is the owner's, since it is a system setting.
+
 ## Where a change goes
 
-- `Packages/ParaphraseKit`: everything about getting rewritten text out of the server (client, prompts, output cleaning, diff). Foundation and NaturalLanguage only.
+- `Packages/ParaphraseKit`: everything about getting rewritten text out of a model: the OpenAI-compatible server (`ParaphraseEngine`) or Apple's on-device model (`OnDeviceEngine`), with the client, prompts, output cleaning and diff. Foundation, NaturalLanguage and FoundationModels only; FoundationModels sits behind `#available(macOS 27, *)` and is weak-linked, because the app's minimum stays macOS 14.
 - `Packages/SelectionKit`: the hotkey, the Accessibility permission, reading and replacing the selection. AppKit and Carbon, no views.
 - `Sources/ParaphraselyCore`: the panel's state machine, settings, and the wording of every failure and status message (`Messages.swift`). No AppKit or SwiftUI, so all of it is tested without a window. Behaviour goes here.
 - `Sources/ParaphraselyUI`: SwiftUI views and AppKit windows, kept thin over Core.
@@ -51,9 +53,10 @@ The engine talks to an OpenAI-compatible server it does not own, by default `htt
 
 - Swift 6 language mode stays on, tools version 6.4. Contain a C API that fights strict concurrency narrowly rather than lowering the mode.
 - System frameworks only. A third-party package is the owner's decision.
+- The Apple source needs macOS 27: the cut-off rule needs the output token count and the typed errors, which are macOS 27 in the SDK.
 - Tests use Swift Testing (`import Testing`): `scripts/test.sh` counts tests from its summary line, so an XCTest case would go uncounted.
 - `swift format` owns the style, through `.swift-format` at the root: 100 columns, four-space indentation. It leaves comments and string literals unwrapped, so bring those inside 100 columns by hand.
-- Product rules pinned by tests: password fields are never read; text goes only to the configured server; the system permission prompt appears only from the onboarding button; a cut-off result is never offered for Replace; a selection captured by ⌘C is replaced by ⌘V; a rewrite that changes nothing gives the selection back exactly; the cleaned result is the same however the stream is cut into chunks. A change that needs one of those tests rewritten is a product decision: raise it with the owner.
+- Product rules pinned by tests: password fields are never read; text goes only to the chosen source: the configured server, or Apple's on-device model; the system permission prompt appears only from the onboarding button; a cut-off result is never offered for Replace; a selection captured by ⌘C is replaced by ⌘V; a rewrite that changes nothing gives the selection back exactly; the cleaned result is the same however the stream is cut into chunks. A change that needs one of those tests rewritten is a product decision: raise it with the owner.
 
 ## Building the app the owner runs
 

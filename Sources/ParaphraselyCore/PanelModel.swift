@@ -10,6 +10,7 @@ public final class PanelModel {
     public internal(set) var state: PanelState
 
     @ObservationIgnored private let engine: any ParaphraseService
+    @ObservationIgnored private let onDevice: any OnDeviceService
     @ObservationIgnored private let selection: any SelectionProviding
     @ObservationIgnored private let presenter: any PanelPresenting
     @ObservationIgnored private let clipboard: any ClipboardWriting
@@ -23,12 +24,14 @@ public final class PanelModel {
 
     public init(
         engine: any ParaphraseService,
+        onDevice: any OnDeviceService,
         selection: any SelectionProviding,
         presenter: any PanelPresenting,
         clipboard: any ClipboardWriting,
         settings: AppSettings
     ) {
         self.engine = engine
+        self.onDevice = onDevice
         self.selection = selection
         self.presenter = presenter
         self.clipboard = clipboard
@@ -39,7 +42,8 @@ public final class PanelModel {
     /// A model showing `state` with inert dependencies, for previews of every state.
     public static func fixture(state: PanelState, settings: AppSettings) -> PanelModel {
         let model = PanelModel(
-            engine: InertEngine(), selection: InertSelection(), presenter: InertPresenter(),
+            engine: InertEngine(), onDevice: InertOnDevice(), selection: InertSelection(),
+            presenter: InertPresenter(),
             clipboard: InertClipboard(), settings: settings)
         model.state = state
         return model
@@ -247,8 +251,12 @@ public final class PanelModel {
         state.replaceFailure = nil
         state.replaceRetryable = false
         state.didCopy = false
-        let stream = engine.paraphrase(
-            text, mode: mode, translationLanguage: settings.translationLanguage)
+        let language = settings.translationLanguage
+        let stream =
+            switch settings.modelSource {
+            case .server: engine.paraphrase(text, mode: mode, translationLanguage: language)
+            case .apple: onDevice.paraphrase(text, mode: mode, translationLanguage: language)
+            }
         activeTask = Task { [weak self] in await self?.consume(stream, id: id) }
     }
 
@@ -300,6 +308,17 @@ private struct InertEngine: ParaphraseService {
     func setConfiguration(_ configuration: ServerConfiguration) async {}
     func checkConnection() async -> ConnectionStatus { .noChatModel(offered: []) }
     func chatModels() async throws(ParaphraseError) -> [ServerModel] { [] }
+}
+
+private struct InertOnDevice: OnDeviceService {
+    var isSystemSupported: Bool { true }
+    func availability() async -> OnDeviceAvailability { .available }
+    func supports(_ language: TranslationLanguage) async -> Bool { true }
+    func paraphrase(
+        _ text: String, mode: ParaphraseMode, translationLanguage: TranslationLanguage
+    ) -> AsyncThrowingStream<String, Error> {
+        AsyncThrowingStream { $0.finish() }
+    }
 }
 
 @MainActor private final class InertSelection: SelectionProviding {

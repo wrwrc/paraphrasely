@@ -20,6 +20,28 @@ public protocol ParaphraseService: Sendable {
 
 extension ParaphraseEngine: ParaphraseService {}
 
+/// What the app needs from Apple's on-device model; `OnDeviceEngine` is the live one.
+public protocol OnDeviceService: Sendable {
+    /// Whether this macOS can run the model at all (macOS 27 or later). Asks the model nothing.
+    var isSystemSupported: Bool { get }
+    /// Whether the model can be used now, and if not, why.
+    func availability() async -> OnDeviceAvailability
+    /// Whether the model lists `language` as supported.
+    func supports(_ language: TranslationLanguage) async -> Bool
+    /// Streams the cleaned paraphrase of `text` as deltas; the stream fails with an error.
+    func paraphrase(
+        _ text: String, mode: ParaphraseMode, translationLanguage: TranslationLanguage
+    ) -> AsyncThrowingStream<String, Error>
+}
+
+extension OnDeviceEngine: OnDeviceService {
+    /// The same answer as the static `isSystemSupported`, which an instance member cannot name
+    /// under the same spelling.
+    public var isSystemSupported: Bool {
+        if #available(macOS 27, *) { true } else { false }
+    }
+}
+
 /// Reads the selection of the front app and puts text back; `SelectionService` is the live one.
 @MainActor public protocol SelectionProviding: AnyObject {
     /// Captures the selected text of the front app.

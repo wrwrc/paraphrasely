@@ -91,7 +91,8 @@ func run() throws {
 
     let gemma = ServerModel(id: "gemma-4-12B-it-qat-OptiQ-4bit")
     let local = SettingsModel(
-        settings: fixture.settings(), engine: FixtureEngine(), registrar: FixtureRegistrar())
+        settings: fixture.settings(), engine: FixtureEngine(), onDevice: FixtureOnDevice(),
+        registrar: FixtureRegistrar())
     local.showFixture(connection: .ready(model: gemma), models: [gemma])
     try render(
         SettingsView(model: local, accessibility: AccessibilityStatus(check: { true })),
@@ -99,7 +100,7 @@ func run() throws {
 
     let remote = SettingsModel(
         settings: fixture.settings(address: "http://192.168.1.20:8000", modelName: gemma.id),
-        engine: FixtureEngine(), registrar: FixtureRegistrar())
+        engine: FixtureEngine(), onDevice: FixtureOnDevice(), registrar: FixtureRegistrar())
     remote.showFixture(
         connection: .unreachable(
             baseURL: URL(string: "http://192.168.1.20:8000")!,
@@ -108,6 +109,34 @@ func run() throws {
     try render(
         SettingsView(model: remote, accessibility: AccessibilityStatus(check: { false })),
         name: "settings-remote", backdrop: .window)
+
+    let apple = SettingsModel(
+        settings: fixture.settings(source: .apple, translationLanguage: .thai),
+        engine: FixtureEngine(), onDevice: FixtureOnDevice(), registrar: FixtureRegistrar())
+    apple.showFixture(
+        connection: nil, models: [], onDeviceAvailability: .available,
+        isTranslationLanguageListedOnDevice: false)
+    try render(
+        SettingsView(model: apple, accessibility: AccessibilityStatus(check: { true })),
+        name: "settings-apple", backdrop: .window)
+
+    let appleOff = SettingsModel(
+        settings: fixture.settings(source: .apple), engine: FixtureEngine(),
+        onDevice: FixtureOnDevice(), registrar: FixtureRegistrar())
+    appleOff.showFixture(
+        connection: nil, models: [],
+        onDeviceAvailability: .unavailable(.appleIntelligenceNotEnabled))
+    try render(
+        SettingsView(model: appleOff, accessibility: AccessibilityStatus(check: { true })),
+        name: "settings-apple-unavailable", backdrop: .window)
+
+    let oldSystem = SettingsModel(
+        settings: fixture.settings(), engine: FixtureEngine(),
+        onDevice: FixtureOnDevice(isSystemSupported: false), registrar: FixtureRegistrar())
+    oldSystem.showFixture(connection: .ready(model: gemma), models: [gemma])
+    try render(
+        SettingsView(model: oldSystem, accessibility: AccessibilityStatus(check: { true })),
+        name: "settings-apple-old-system", backdrop: .window)
 
     try render(
         OnboardingView(

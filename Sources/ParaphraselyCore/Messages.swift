@@ -50,6 +50,22 @@ enum Messages {
             return PanelIssue(message: "There is no text to \(verb).", actions: [])
         case .outputTruncated:
             return PanelIssue(message: truncated, actions: [.tryAgain, .copy])
+        case .onDeviceUnavailable(let reason):
+            return PanelIssue(
+                message: onDeviceUnavailable(reason),
+                actions: reason == .modelNotReady ? [.tryAgain, .openSettings] : [.openSettings])
+        case .guardrailViolation:
+            return PanelIssue(
+                message: "Apple's safety guardrails stopped this request, so there is no rewrite.",
+                actions: [.tryAgain])
+        case .refusal:
+            return PanelIssue(
+                message: "Apple's model refused to rewrite this text.", actions: [.tryAgain])
+        case .unsupportedLanguage(let code):
+            let name = Locale(identifier: "en").localizedString(forLanguageCode: code) ?? code
+            return PanelIssue(
+                message: "Apple's model doesn't support \(name), so it can't do this request.",
+                actions: [.openSettings])
         case .cancelled:
             return PanelIssue(message: error.localizedDescription, actions: [.tryAgain])
         }
@@ -105,6 +121,37 @@ enum Messages {
         case .noChatModel:
             "The server offers no chat model"
         }
+    }
+
+    /// Why Apple's on-device model cannot be used, and where the person can change that.
+    static func onDeviceUnavailable(_ reason: OnDeviceUnavailableReason) -> String {
+        switch reason {
+        case .systemTooOld:
+            "Apple Intelligence needs macOS 27 or later."
+        case .deviceNotEligible:
+            "This Mac can't run Apple Intelligence."
+        case .appleIntelligenceNotEnabled:
+            "Apple Intelligence is turned off. "
+                + "Turn it on in System Settings > Apple Intelligence & Siri."
+        case .modelNotReady:
+            "Apple Intelligence is still getting its model ready (it may be downloading). "
+                + "Try again later."
+        }
+    }
+
+    /// One line for the settings window and the menu while Apple's model is the source.
+    static func onDeviceSummary(_ availability: OnDeviceAvailability?) -> String {
+        switch availability {
+        case nil: "Not checked yet"
+        case .available: "Using Apple Intelligence (on this Mac)"
+        case .unavailable(let reason): onDeviceUnavailable(reason)
+        }
+    }
+
+    /// The note under the translation language when Apple's model does not list it.
+    static func translationNotListedOnDevice(_ language: TranslationLanguage) -> String {
+        "Apple's model doesn't list \(language.englishName). "
+            + "Translation may still work; check the result."
     }
 
     /// Why a shortcut could not be set.

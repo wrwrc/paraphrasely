@@ -3,7 +3,7 @@ import ParaphraselyCore
 import SelectionKit
 import SwiftUI
 
-/// The settings form: server, shortcut, paraphrasing defaults and the Accessibility permission.
+/// The settings form: model source, shortcut, paraphrasing defaults and the Accessibility permission.
 public struct SettingsView: View {
     public static let width: CGFloat = 480
 
@@ -21,7 +21,7 @@ public struct SettingsView: View {
 
     public var body: some View {
         Form {
-            serverSection
+            modelSection
             shortcutSection
             paraphrasingSection
             accessibilitySection
@@ -30,63 +30,94 @@ public struct SettingsView: View {
         .frame(width: Self.width)
     }
 
-    // MARK: Server
+    // MARK: Model
 
-    private var serverSection: some View {
-        Section("Server") {
-            LabeledContent("Address") {
-                VStack(alignment: .trailing, spacing: 4) {
-                    TextField("Address", text: $address)
-                        .labelsHidden()
-                        .textFieldStyle(.roundedBorder)
-                        .multilineTextAlignment(.leading)
-                        .focused($addressFocused)
-                        .onSubmit(applyAddress)
-                        .onChange(of: addressFocused) { _, focused in
-                            if !focused { applyAddress() }
-                        }
-                    if let error = model.addressError {
-                        Text(error).font(.caption).foregroundStyle(.red)
+    private var modelSection: some View {
+        Section("Model") {
+            sourcePicker
+            switch model.settings.modelSource {
+            case .server: serverRows
+            case .apple: statusRow
+            }
+        }
+    }
+
+    private var sourcePicker: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Picker(
+                "Model source",
+                selection: Binding(
+                    get: { model.settings.modelSource }, set: { model.setModelSource($0) })
+            ) {
+                ForEach(ModelSource.allCases, id: \.self) { source in
+                    Text(source.displayName).tag(source)
+                        .selectionDisabled(source == .apple && !model.canChooseOnDevice)
+                }
+            }
+            if let note = model.onDeviceChoiceNote {
+                Text(note).font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    @ViewBuilder private var serverRows: some View {
+        LabeledContent("Address") {
+            VStack(alignment: .trailing, spacing: 4) {
+                TextField("Address", text: $address)
+                    .labelsHidden()
+                    .textFieldStyle(.roundedBorder)
+                    .multilineTextAlignment(.leading)
+                    .focused($addressFocused)
+                    .onSubmit(applyAddress)
+                    .onChange(of: addressFocused) { _, focused in
+                        if !focused { applyAddress() }
                     }
+                if let error = model.addressError {
+                    Text(error).font(.caption).foregroundStyle(.red)
                 }
             }
-            Picker("Model", selection: modelSelection) {
-                Text("Automatic").tag(String?.none)
-                if let stored = model.settings.modelName,
-                    !model.models.contains(where: { $0.id == stored })
-                {
-                    Text("\(stored) (not offered)").tag(Optional(stored))
-                }
-                ForEach(model.models) { offered in
-                    Text(offered.id).tag(Optional(offered.id))
-                }
+        }
+        Picker("Model", selection: modelSelection) {
+            Text("Automatic").tag(String?.none)
+            if let stored = model.settings.modelName,
+                !model.models.contains(where: { $0.id == stored })
+            {
+                Text("\(stored) (not offered)").tag(Optional(stored))
             }
-            HStack(spacing: 8) {
-                connectionIndicator
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(model.connectionSummary)
+            ForEach(model.models) { offered in
+                Text(offered.id).tag(Optional(offered.id))
+            }
+        }
+        statusRow
+        if !model.isLoopback {
+            Label {
+                Text("Text you paraphrase will be sent to \(host), off this Mac.")
+            } icon: {
+                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+            }
+            .font(.callout)
+        }
+    }
+
+    private var statusRow: some View {
+        HStack(spacing: 8) {
+            connectionIndicator
+            VStack(alignment: .leading, spacing: 2) {
+                Text(model.connectionSummary)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(3)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let detail = model.connectionDetail {
+                    Text(detail)
+                        .font(.caption)
                         .foregroundStyle(.secondary)
-                        .lineLimit(2)
-                    if let detail = model.connectionDetail {
-                        Text(detail)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(3)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
+                        .lineLimit(3)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                Spacer(minLength: 8)
-                Button("Check") { Task { await model.checkConnection() } }
-                    .disabled(model.isChecking)
             }
-            if !model.isLoopback {
-                Label {
-                    Text("Text you paraphrase will be sent to \(host), off this Mac.")
-                } icon: {
-                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
-                }
-                .font(.callout)
-            }
+            Spacer(minLength: 8)
+            Button("Check") { Task { await model.checkConnection() } }
+                .disabled(model.isChecking)
         }
     }
 
@@ -114,10 +145,19 @@ public struct SettingsView: View {
     }
 
     private var connectionColor: Color {
-        switch model.connection {
-        case nil: Color.gray
-        case .ready: Color.green
-        case .unreachable, .modelNotOffered, .noChatModel: Color.red
+        switch model.settings.modelSource {
+        case .server:
+            switch model.connection {
+            case nil: Color.gray
+            case .ready: Color.green
+            case .unreachable, .modelNotOffered, .noChatModel: Color.red
+            }
+        case .apple:
+            switch model.onDeviceAvailability {
+            case nil: Color.gray
+            case .available: Color.green
+            case .unavailable: Color.red
+            }
         }
     }
 
@@ -170,6 +210,12 @@ public struct SettingsView: View {
             .font(.callout)
             .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
+            if let note = model.translationNote {
+                Text(note)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             Toggle(
                 "Start with Show changes on",
                 isOn: Binding(

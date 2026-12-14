@@ -7,10 +7,10 @@ private let lastTags = allTags.suffix(allTags.count - allTags.count / 2).joined(
 
 public let usageText = """
     Usage: paraphrase [--mode <mode>] [--language <tag>] [--base-url <url>] [--model <name>]
-                      [--diff] [--list-models] [--timing] [text]
+                      [--source <server|apple>] [--diff] [--list-models] [--timing] [text]
 
-    Paraphrases text with a model on an OpenAI-compatible server. Without a text argument the
-    text is read from standard input.
+    Paraphrases text with a model on an OpenAI-compatible server, or with Apple's on-device
+    model. Without a text argument the text is read from standard input.
 
     Options:
       --mode <mode>      rephrase (default), formal, casual, shorter, longer, fix-grammar,
@@ -21,11 +21,16 @@ public let usageText = """
                          other than English, or zh-Hant-TW when there is none. One of
                          \(firstTags),
                          \(lastTags)
-      --base-url <url>   the server (default http://127.0.0.1:8000)
-      --model <name>     the model to use (default: the first chat model)
+      --source <source>  where rewrites come from: server (default), the model server; apple,
+                         Apple's on-device model (macOS 27 and Apple Intelligence)
+      --base-url <url>   the server (default http://127.0.0.1:8000); --source server only
+      --model <name>     the model to use (default: the first chat model); --source server only
+      --max-output-tokens <n>
+                         cap the output limit at n tokens, to force a cut-off; --source apple
+                         only
       --diff             after the result, print a word diff: [-removed-] {+inserted+}
                          (not with --mode translate)
-      --list-models      list the server's models and exit
+      --list-models      list the server's models and exit; --source server only
       --timing           report time to first token and total time on stderr
       --help             show this help
 
@@ -35,8 +40,11 @@ public struct Arguments: Sendable {
     public var mode = ParaphraseMode.rephrase
     /// The language paired with English in translate mode; nil when `--language` is absent.
     public var language: TranslationLanguage?
+    public var source = ModelSource.server
     public var baseURL = ServerConfiguration.defaultBaseURL
     public var model: String?
+    /// Caps the on-device engine's output limit; nil when `--max-output-tokens` is absent.
+    public var maxOutputTokens: Int?
     public var diff = false
     public var listModels = false
     public var timing = false
@@ -52,6 +60,7 @@ public func parseArguments(_ args: [String]) throws -> Arguments {
     var result = Arguments()
     var index = 0
     var flagsEnded = false
+    var serverOnly: [String] = []
 
     func value(for flag: String) throws -> String {
         index += 1
@@ -71,9 +80,27 @@ public func parseArguments(_ args: [String]) throws -> Arguments {
             case "--": flagsEnded = true
             case "--help", "-h": result.help = true
             case "--diff": result.diff = true
-            case "--list-models": result.listModels = true
+            case "--list-models":
+                result.listModels = true
+                serverOnly.append(arg)
             case "--timing": result.timing = true
-            case "--model": result.model = try value(for: arg)
+            case "--model":
+                result.model = try value(for: arg)
+                serverOnly.append(arg)
+            case "--source":
+                let raw = try value(for: arg)
+                guard let source = ModelSource(rawValue: raw) else {
+                    let valid = ModelSource.allCases.map(\.rawValue).joined(separator: ", ")
+                    throw UsageError(message: "Unknown source \"\(raw)\". Valid sources: \(valid).")
+                }
+                result.source = source
+            case "--max-output-tokens":
+                let raw = try value(for: arg)
+                guard let count = Int(raw), count > 0 else {
+                    throw UsageError(
+                        message: "\"\(raw)\" is not a positive number of tokens.")
+                }
+                result.maxOutputTokens = count
             case "--mode":
                 let raw = try value(for: arg)
                 guard let mode = ParaphraseMode(rawValue: raw) else {
@@ -93,11 +120,18 @@ public func parseArguments(_ args: [String]) throws -> Arguments {
                     throw UsageError(message: "\"\(raw)\" is not a valid URL.")
                 }
                 result.baseURL = url
+                serverOnly.append(arg)
             default:
                 throw UsageError(message: "Unknown option \(arg).")
             }
         }
         index += 1
+    }
+    if result.source == .apple, let flag = serverOnly.first {
+        throw UsageError(message: "\(flag) applies to --source server only.")
+    }
+    if result.source == .server, result.maxOutputTokens != nil {
+        throw UsageError(message: "--max-output-tokens applies to --source apple only.")
     }
     return result
 }

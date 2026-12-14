@@ -97,6 +97,18 @@ public enum ParaphraseLimits {
     public static func maxInputTokens(contextTokens: Int) -> Int {
         max(0, (contextTokens - promptOverheadTokens) / 3)
     }
+
+    /// The output limit for a request, in tokens: room for the answer in the context left after
+    /// the prompt and the input, capped at what the mode is likely to need. A translation can
+    /// cost several real tokens per estimated one (English into Thai, Hindi or Chinese), so
+    /// Translate mode gets a larger share of the room.
+    public static func maxOutputTokens(
+        estimatedInputTokens estimate: Int, contextTokens: Int, mode: ParaphraseMode
+    ) -> Int {
+        let wanted =
+            mode == .translate ? max(512, estimate * 4 + 256) : max(256, estimate * 3 + 128)
+        return max(64, min(contextTokens - promptOverheadTokens - estimate, wanted))
+    }
 }
 
 /// What a connection check found, for the UI to show.
@@ -126,6 +138,15 @@ public enum ParaphraseError: Error, Sendable, Equatable, LocalizedError {
     /// cut off. What arrived has been streamed; it must not replace the selection as it is.
     case outputTruncated
     case cancelled
+    /// Apple's on-device model cannot be used on this Mac, for `reason`.
+    case onDeviceUnavailable(OnDeviceUnavailableReason)
+    /// Apple's model stopped the request with its safety guardrails.
+    case guardrailViolation
+    /// Apple's model refused to rewrite the text.
+    case refusal
+    /// Apple's model does not support the language of the text. `languageCode` is a BCP 47
+    /// language code such as "th".
+    case unsupportedLanguage(languageCode: String)
 
     public var errorDescription: String? {
         switch self {
@@ -153,6 +174,23 @@ public enum ParaphraseError: Error, Sendable, Equatable, LocalizedError {
                 + "Try again with a shorter passage."
         case .cancelled:
             "The request was cancelled."
+        case .onDeviceUnavailable(let reason):
+            switch reason {
+            case .systemTooOld: "Apple Intelligence needs macOS 27 or later."
+            case .deviceNotEligible: "This Mac can't run Apple Intelligence."
+            case .appleIntelligenceNotEnabled:
+                "Apple Intelligence is turned off. "
+                    + "Turn it on in System Settings > Apple Intelligence & Siri."
+            case .modelNotReady:
+                "Apple's model isn't ready yet; it may still be downloading. Try again later."
+            }
+        case .guardrailViolation:
+            "Apple's model declined this text: its safety guardrails stopped the request."
+        case .refusal:
+            "Apple's model refused to rewrite this text."
+        case .unsupportedLanguage(let code):
+            "Apple's model does not support "
+                + (Locale(identifier: "en").localizedString(forLanguageCode: code) ?? code) + "."
         }
     }
 }

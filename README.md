@@ -2,13 +2,14 @@
 
 ## What it is
 
-Paraphrasely is a native macOS menu-bar app written in Swift. It works like a small Grammarly for rewriting, using a language model server that is already running on your Mac. Select text in any app, press the global shortcut, and a floating panel appears beside the selection and streams a paraphrase. You can put the result in place of the selection, copy it, try again, or switch to another mode. One of the modes translates between English and a language you choose.
+Paraphrasely is a native macOS menu-bar app written in Swift. It works like a small Grammarly for rewriting, using a language model server that is already running on your Mac, or Apple's on-device model. Select text in any app, press the global shortcut, and a floating panel appears beside the selection and streams a paraphrase. You can put the result in place of the selection, copy it, try again, or switch to another mode. One of the modes translates between English and a language you choose.
 
 ## Requirements
 
 - macOS 14 or later.
 - Xcode 27.2 or later (Swift 6.4), in `/Applications/Xcode.app` or named by `DEVELOPER_DIR`. The package manifests refuse an older SwiftPM, and the Command Line Tools alone can't build the app: they lack the SwiftUI macro plugin.
-- An OpenAI-compatible model server running on this Mac, by default at `http://127.0.0.1:8000` (for example one serving a local model). Paraphrasely does not start or manage the server.
+- An OpenAI-compatible model server running on this Mac, by default at `http://127.0.0.1:8000` (for example one serving a local model). Paraphrasely does not start or manage the server. It is not needed when you choose Apple Intelligence as the model source.
+- For the Apple Intelligence source: macOS 27 or later, a Mac that supports Apple Intelligence, Apple Intelligence turned on (System Settings > Apple Intelligence & Siri) and its model downloaded.
 
 ## Build and run
 
@@ -52,7 +53,7 @@ If that command lists 0 valid identities, or signing fails with `unable to build
 
 ## Using it
 
-The app lives in the menu bar and has no Dock icon. The menu has Paraphrase Selection (with the shortcut shown), a line with the connection state (the model's name, or that the server can't be reached), Settings…, and Quit.
+The app lives in the menu bar and has no Dock icon. The menu has Paraphrase Selection (with the shortcut shown), a line with the connection state (the source in use, or why it is unavailable: the model's name or that the server can't be reached, or Apple's model's state), Settings…, and Quit.
 
 1. Select text in any app and press the global shortcut. The default is ⌃⌥P.
 2. A floating panel appears beside the selection and streams a paraphrase. The panel does not take focus from the app you are in, and it can be dragged. It opens below the selection when the panel at its full height (about 480 points) fits there, otherwise above, and when neither side has room, on the side with more; it grows away from the selection as the rewrite streams in. It stays clear of the Dock and the menu bar, and a panel you drag stays where you put it.
@@ -81,13 +82,16 @@ Paraphrasely reads the selection through the Accessibility API. In apps that don
 
 ## Settings
 
-- Server address: default `http://127.0.0.1:8000`. Any OpenAI-compatible server works. The app uses `GET /v1/models` and `POST /v1/chat/completions` with streaming.
-- Model: Automatic (the first chat model the server lists) or a model chosen from the server's list.
-- Connection: a status line with a Check button.
-- Warning: shown when the server address is not on this Mac (not localhost, 127.x or ::1), because the text then leaves the Mac.
+- Model source: Local server (the default) or Apple Intelligence (on this Mac). The chosen source does every mode, and the app never switches to the other one by itself, so a failure of the chosen source is shown as a failure.
+- Apple Intelligence: needs what Requirements lists; when it can't be used, the reason is shown beside the picker, in the menu and in the panel. It runs on this Mac only, never Private Cloud Compute, and a refusal or a cut-off reply is never offered for Replace. A status line with a Check button takes the place of the server's rows.
+- Local server: these four rows belong to it and are shown only when it is chosen:
+  - Server address: default `http://127.0.0.1:8000`. Any OpenAI-compatible server works. The app uses `GET /v1/models` and `POST /v1/chat/completions` with streaming.
+  - Model: Automatic (the first chat model the server lists) or a model chosen from the server's list.
+  - Connection: a status line with a Check button.
+  - Warning: shown when the server address is not on this Mac (not localhost, 127.x or ::1), because the text then leaves the Mac.
 - Shortcut: click the recorder and press the new combination. It needs ⌃, ⌥ or ⌘, or a function key. If another app holds the combination you are told and the old shortcut stays.
 - Default mode.
-- Translation language: the language Translate mode pairs with English, chosen from a fixed list. Your pick wins; until you pick, it is the first of your Mac's preferred languages that is on the list (other than English), else Traditional Chinese (Taiwan). Nothing is saved until you pick one.
+- Translation language: the language Translate mode pairs with English, chosen from a fixed list. Your pick wins; until you pick, it is the first of your Mac's preferred languages that is on the list (other than English), else Traditional Chinese (Taiwan). Nothing is saved until you pick one. With Apple Intelligence chosen and a language Apple's model doesn't list (see Known limits), a caption says so; the app does not block it, and if the framework rejects the language the panel shows a failure naming it.
 - Whether Show changes starts on.
 - Accessibility: the current state, with a button to open System Settings.
 
@@ -125,7 +129,7 @@ The rules are in `.swift-format` at the repository root: the tool's defaults wit
 
 ## What stays on this machine
 
-- The selected text goes only to the server address you configured. With the default address it never leaves the Mac.
+- The selected text goes only to the model source you chose: the server address you configured (with the default address it never leaves the Mac), or Apple's on-device model, which runs on the Mac. It never uses Private Cloud Compute, and the server is not contacted when Apple's model is chosen.
 - There are no analytics, no update checks, and no other network calls.
 - The clipboard is touched only on the ⌘C and ⌘V fallback paths and by Copy, and it is restored after the fallbacks.
 - Settings are stored in UserDefaults.
@@ -142,6 +146,10 @@ The rules are in `.swift-format` at the repository root: the tool's defaults wit
 - There is one shortcut.
 - Plain `http://` works for addresses on this Mac, for IP addresses and for local names, but macOS (App Transport Security) refuses plain http to a public host name; use `https://` for those. When that happens the panel shows the system's App Transport Security message.
 - Long passages are limited by the model's context.
+- Apple's model, as measured on one Mac against the server's Gemma model: about four times faster to finish, but weaker in Translate, Shorter and Longer, and it may hand a text back unchanged, which is shown as a finished result.
+- Apple's model doesn't list 9 of the 22 translation languages: Arabic, Greek, Hebrew, Hindi, Indonesian, Polish, Russian, Thai and Ukrainian.
+- Apple's model has a context of 8192 tokens, half the server model's 16384, so its longest selection is shorter: about 7,500 Latin characters or 2,500 Chinese characters, against about twice that.
+- With Apple's model, short replies arrive all at once rather than streaming.
 - Japanese written only in kanji, with no kana, is taken for Chinese.
 - A very short phrase that mixes a few Chinese characters with several English words goes by the English, so it can be translated into Chinese.
 - The word diff is not offered for translations.
@@ -155,7 +163,7 @@ The rules are in `.swift-format` at the repository root: the tool's defaults wit
 - `Sources/Paraphrasely`: the entry point.
 - `Sources/ParaphraselyPreviews`: the off-screen preview renderer.
 - `Tests/ParaphraselyCoreTests`: tests for the core.
-- `Packages/ParaphraseKit`: the engine for the model server. It also has a `paraphrase` command-line tool that paraphrases text given as an argument or on standard input (options include `--mode` (which includes `translate`), `--language` (the translation language), `--base-url`, `--model`, `--diff`, `--list-models` and `--timing`).
+- `Packages/ParaphraseKit`: the engines: `ParaphraseEngine` for the model server and `OnDeviceEngine` for Apple's on-device model. It also has a `paraphrase` command-line tool that paraphrases text given as an argument or on standard input (options include `--mode` (which includes `translate`), `--language` (the translation language), `--source` (`server`, the default, or `apple`; with `apple`, `--base-url`, `--model` and `--list-models` are refused because they apply to the server only), `--max-output-tokens` (with `--source apple` only: caps the output limit, a testing aid for forcing a cut-off), `--base-url`, `--model`, `--diff`, `--list-models` and `--timing`).
 - `Packages/SelectionKit`: the global hotkey, the Accessibility permission, and selection capture and replace. It also has a `selection-probe` tool with `status`, `capture` and `replace` commands. `capture` and `replace` read and write the selection of the front app, so run them only when you mean to.
 - `Packages/PropertyKit`: the property-test engine (seeded generator, input generators and a runner). Only the test targets use it; no app code depends on it.
 - `.swift-format`: the formatting and lint rules that `scripts/lint.sh` applies.

@@ -265,7 +265,7 @@ struct SettingsTests {
         let engine = FakeEngine()
         let model = SettingsModel(
             settings: AppSettings(defaults: defaults, preferredLanguages: ["en-US"]),
-            engine: engine, registrar: FakeRegistrar())
+            engine: engine, onDevice: FakeOnDevice(), registrar: FakeRegistrar())
         let list = [ServerModel(id: "m1"), ServerModel(id: "m2")]
         model.showFixture(connection: .ready(model: list[0]), models: list, isChecking: true)
         #expect(model.connection == .ready(model: list[0]))
@@ -364,7 +364,7 @@ struct SettingsTests {
         defer { defaults.removePersistentDomain(forName: name) }
         let model = SettingsModel(
             settings: AppSettings(defaults: defaults, preferredLanguages: ["ja-JP"]),
-            engine: FakeEngine(), registrar: FakeRegistrar())
+            engine: FakeEngine(), onDevice: FakeOnDevice(), registrar: FakeRegistrar())
         model.setTranslationLanguage(.french)
         let fresh = AppSettings(defaults: defaults, preferredLanguages: ["ko-KR"])
         #expect(fresh.translationLanguage == .french)
@@ -376,7 +376,8 @@ struct SettingsTests {
         let settings = AppSettings(defaults: defaults, preferredLanguages: ["ja-JP"])
         #expect(settings.translationLanguage == .japanese)
         let model = SettingsModel(
-            settings: settings, engine: FakeEngine(), registrar: FakeRegistrar())
+            settings: settings, engine: FakeEngine(), onDevice: FakeOnDevice(),
+            registrar: FakeRegistrar())
         model.setTranslationLanguage(.japanese)
         #expect(defaults.object(forKey: "translationLanguage") as? String == "ja")
         let fresh = AppSettings(defaults: defaults, preferredLanguages: ["ko-KR"])

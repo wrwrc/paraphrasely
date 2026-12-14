@@ -29,7 +29,13 @@ public final class SettingsModel {
     /// The chat models the server lists.
     public private(set) var models: [ServerModel] = []
 
+    /// Whether Apple's model can be used, as the last check found; nil until one has finished.
+    public private(set) var onDeviceAvailability: OnDeviceAvailability?
+    /// Whether Apple's model lists the translation language; read while Apple is chosen.
+    public private(set) var isTranslationLanguageListedOnDevice = true
+
     @ObservationIgnored private let engine: any ParaphraseService
+    @ObservationIgnored private let onDevice: any OnDeviceService
     @ObservationIgnored private let registrar: any HotkeyRegistering
     /// Bumped on every configuration change, so older checks do not overwrite newer ones.
     @ObservationIgnored private var generation = 0
@@ -40,11 +46,13 @@ public final class SettingsModel {
     public init(
         settings: AppSettings,
         engine: any ParaphraseService,
+        onDevice: any OnDeviceService,
         registrar: any HotkeyRegistering,
         onHotkey: @escaping @MainActor () -> Void = {}
     ) {
         self.settings = settings
         self.engine = engine
+        self.onDevice = onDevice
         self.registrar = registrar
         self.onHotkey = onHotkey
         self.appliedConfiguration = settings.serverConfiguration
@@ -59,17 +67,44 @@ public final class SettingsModel {
     /// Whether the applied server address points at this Mac.
     public var isLoopback: Bool { appliedConfiguration.isLoopback }
 
-    /// One line about the connection for the menu and the settings window.
-    public var connectionSummary: String { Messages.connectionSummary(connection) }
+    /// Whether this Mac can run Apple's model at all, so the setting may offer it.
+    public var canChooseOnDevice: Bool { onDevice.isSystemSupported }
+
+    /// Why Apple's model cannot be chosen; nil when it can.
+    public var onDeviceChoiceNote: String? {
+        canChooseOnDevice ? nil : Messages.onDeviceUnavailable(.systemTooOld)
+    }
+
+    /// A note for the translation language when Apple is chosen and its model does not list it.
+    public var translationNote: String? {
+        guard settings.modelSource == .apple, !isTranslationLanguageListedOnDevice else {
+            return nil
+        }
+        return Messages.translationNotListedOnDevice(settings.translationLanguage)
+    }
+
+    /// One line about the chosen source for the menu and the settings window.
+    public var connectionSummary: String {
+        switch settings.modelSource {
+        case .server: Messages.connectionSummary(connection)
+        case .apple: Messages.onDeviceSummary(onDeviceAvailability)
+        }
+    }
 
     /// The reason a failed check gave, when there is one; the settings window shows it under
     /// the summary.
-    public var connectionDetail: String? { Messages.connectionDetail(connection) }
+    public var connectionDetail: String? {
+        settings.modelSource == .server ? Messages.connectionDetail(connection) : nil
+    }
 
     /// Shows a given connection state and model list without any check, for previews.
     public func showFixture(
-        connection: ConnectionStatus?, models: [ServerModel], isChecking: Bool = false
+        connection: ConnectionStatus?, models: [ServerModel], isChecking: Bool = false,
+        onDeviceAvailability: OnDeviceAvailability? = nil,
+        isTranslationLanguageListedOnDevice: Bool = true
     ) {
+        self.onDeviceAvailability = onDeviceAvailability
+        self.isTranslationLanguageListedOnDevice = isTranslationLanguageListedOnDevice
         self.connection = connection
         self.models = models
         self.isChecking = isChecking
@@ -87,6 +122,16 @@ public final class SettingsModel {
         }
         addressError = nil
         settings.serverAddress = url.absoluteString
+        applyConfiguration()
+        return true
+    }
+
+    /// Chooses where rewrites come from and refreshes for it. Returns false and stores nothing
+    /// when Apple's model is chosen on a macOS that cannot run it.
+    @discardableResult
+    public func setModelSource(_ source: ModelSource) -> Bool {
+        if source == .apple && !onDevice.isSystemSupported { return false }
+        settings.modelSource = source
         applyConfiguration()
         return true
     }
@@ -115,6 +160,7 @@ public final class SettingsModel {
     /// Sets the language Translate mode pairs with English; the next request uses it.
     public func setTranslationLanguage(_ language: TranslationLanguage) {
         settings.translationLanguage = language
+        if settings.modelSource == .apple { refreshOnDevice() }
     }
 
     /// Sets whether the panel opens with the changes marked.
@@ -124,19 +170,26 @@ public final class SettingsModel {
 
     // MARK: Connection
 
-    /// Checks the server under the applied configuration and stores the result, unless a newer
-    /// configuration was applied meanwhile.
+    /// Checks the chosen source and stores the result, unless a newer configuration was applied
+    /// meanwhile. For the server that is the server under the applied configuration; for Apple's
+    /// model, whether it is available.
     public func checkConnection() async {
         let started = generation
         isChecking = true
+        if settings.modelSource == .apple {
+            await checkOnDevice(started: started)
+            return
+        }
         let status = await engine.checkConnection()
         guard started == generation else { return }
         connection = status
         isChecking = false
     }
 
-    /// Reloads the chat models the server lists; an error leaves an empty list.
+    /// Reloads the chat models the server lists; an error leaves an empty list. Does nothing
+    /// while Apple's model is the source.
     public func reloadModels() async {
+        guard settings.modelSource == .server else { return }
         let started = generation
         let list: [ServerModel]
         do { list = try await engine.chatModels() } catch { list = [] }
@@ -195,5 +248,29 @@ public final class SettingsModel {
         async let check: Void = checkConnection()
         async let list: Void = reloadModels()
         _ = await (check, list)
+    }
+
+    private func checkOnDevice(started: Int) async {
+        let availability = await onDevice.availability()
+        let listed = await onDevice.supports(settings.translationLanguage)
+        guard started == generation else { return }
+        onDeviceAvailability = availability
+        isTranslationLanguageListedOnDevice = listed
+        isChecking = false
+    }
+
+    /// Re-reads whether Apple's model lists the translation language. An answer for a language
+    /// that is no longer the chosen one, or for a source no longer chosen, is dropped.
+    private func refreshOnDevice() {
+        let language = settings.translationLanguage
+        let previous = refreshTask
+        refreshTask = Task { [weak self] in
+            await previous?.value
+            guard let self else { return }
+            let listed = await self.onDevice.supports(language)
+            guard self.settings.modelSource == .apple, self.settings.translationLanguage == language
+            else { return }
+            self.isTranslationLanguageListedOnDevice = listed
+        }
     }
 }
