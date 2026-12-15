@@ -10,9 +10,14 @@ import SwiftUI
 
 NSApplication.shared.setActivationPolicy(.prohibited)
 
+let arguments = Array(CommandLine.arguments.dropFirst())
+let demoMode = arguments.first == "--demo"
 let outputDirectory = URL(
-    fileURLWithPath: CommandLine.arguments.dropFirst().first ?? "build/previews", isDirectory: true)
-try FileManager.default.createDirectory(at: outputDirectory, withIntermediateDirectories: true)
+    fileURLWithPath: demoMode ? "build/previews" : (arguments.first ?? "build/previews"),
+    isDirectory: true)
+if !demoMode {
+    try FileManager.default.createDirectory(at: outputDirectory, withIntermediateDirectories: true)
+}
 
 enum Backdrop {
     /// A neutral desktop-ish fill with a margin, so a card's edge and border show.
@@ -21,13 +26,51 @@ enum Backdrop {
     case window
 }
 
+/// Draws `view` into a bitmap at `scale` pixels per point, in the given appearance. The window
+/// that hosts it is never ordered on screen.
+@MainActor
+func snapshot<V: View>(
+    _ view: V, appearance: NSAppearance.Name, scheme: ColorScheme, scale: CGFloat
+) throws -> NSBitmapImageRep {
+    let named = NSAppearance(named: appearance)
+    let hosting = NSHostingView(
+        rootView: view.environment(\.colorScheme, scheme)
+            .environment(\.controlActiveState, .key))
+    hosting.appearance = named
+    let window = NSWindow(
+        contentRect: NSRect(x: 0, y: 0, width: 600, height: 600),
+        styleMask: [.borderless], backing: .buffered, defer: true)
+    window.isReleasedWhenClosed = false
+    window.appearance = named
+    window.contentView = hosting
+    defer { window.close() }
+
+    let size = hosting.fittingSize
+    hosting.frame = NSRect(origin: .zero, size: size)
+    window.setContentSize(size)
+    hosting.layoutSubtreeIfNeeded()
+    RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.15))
+    hosting.layoutSubtreeIfNeeded()
+
+    let bounds = hosting.bounds
+    guard
+        let rep = NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: Int((bounds.width * scale).rounded()),
+            pixelsHigh: Int((bounds.height * scale).rounded()), bitsPerSample: 8,
+            samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+            bytesPerRow: 0, bitsPerPixel: 0)
+    else { throw RenderError.bitmap("snapshot") }
+    rep.size = bounds.size
+    hosting.cacheDisplay(in: bounds, to: rep)
+    return rep
+}
+
 @MainActor
 func render<V: View>(_ view: V, name: String, backdrop: Backdrop) throws {
     for (suffix, appearance, scheme) in [
         ("light", NSAppearance.Name.aqua, ColorScheme.light),
         ("dark", NSAppearance.Name.darkAqua, ColorScheme.dark),
     ] {
-        let named = NSAppearance(named: appearance)
         let framed: AnyView
         switch backdrop {
         case .desktop:
@@ -36,41 +79,13 @@ func render<V: View>(_ view: V, name: String, backdrop: Backdrop) throws {
         case .window:
             framed = AnyView(view.background(Color(nsColor: .windowBackgroundColor)))
         }
-        let hosting = NSHostingView(
-            rootView: framed.environment(\.colorScheme, scheme)
-                .environment(\.controlActiveState, .key))
-        hosting.appearance = named
-        let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 600, height: 600),
-            styleMask: [.borderless], backing: .buffered, defer: true)
-        window.isReleasedWhenClosed = false
-        window.appearance = named
-        window.contentView = hosting
-
-        let size = hosting.fittingSize
-        hosting.frame = NSRect(origin: .zero, size: size)
-        window.setContentSize(size)
-        hosting.layoutSubtreeIfNeeded()
-        RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.15))
-        hosting.layoutSubtreeIfNeeded()
-
-        let bounds = hosting.bounds
-        guard
-            let rep = NSBitmapImageRep(
-                bitmapDataPlanes: nil, pixelsWide: Int(bounds.width * 2),
-                pixelsHigh: Int(bounds.height * 2), bitsPerSample: 8, samplesPerPixel: 4,
-                hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
-                bytesPerRow: 0, bitsPerPixel: 0)
-        else { throw RenderError.bitmap(name) }
-        rep.size = bounds.size
-        hosting.cacheDisplay(in: bounds, to: rep)
+        let rep = try snapshot(framed, appearance: appearance, scheme: scheme, scale: 2)
         guard let png = rep.representation(using: .png, properties: [:]) else {
             throw RenderError.png(name)
         }
         let file = outputDirectory.appendingPathComponent("\(name)-\(suffix).png")
         try png.write(to: file)
         print(file.path)
-        window.close()
     }
 }
 
@@ -235,7 +250,11 @@ func renderModesEditors() throws {
 }
 
 do {
-    try run()
+    if demoMode {
+        try runDemo(arguments: Array(arguments.dropFirst()))
+    } else {
+        try run()
+    }
 } catch {
     FileHandle.standardError.write(Data("paraphrasely-previews: \(error)\n".utf8))
     exit(1)

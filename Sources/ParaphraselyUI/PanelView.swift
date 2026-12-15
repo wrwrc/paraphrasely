@@ -28,7 +28,7 @@ public struct PanelView: View {
     /// modes: placement picks the side of the selection for this height; `PanelHeightTests`
     /// keeps it an upper bound. Each chip row beyond the first adds its height, measured with
     /// the chip row the header shows.
-    static func tallestHeight(for modes: [ParaphraseMode]) -> CGFloat {
+    public static func tallestHeight(for modes: [ParaphraseMode]) -> CGFloat {
         let oneRow = chipRowHeight(for: Array(modes.prefix(1)))
         return tallestHeightWithOneChipRow + max(0, chipRowHeight(for: modes) - oneRow)
     }
