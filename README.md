@@ -84,7 +84,9 @@ Open Settings from the menu bar icon and choose a Model source.
 - Apple Intelligence runs on your Mac and needs no server.
 - Local server uses an OpenAI-compatible server: a program that serves a model over the same HTTP API as OpenAI's. Paraphrasely uses `GET /v1/models` and a streaming `POST /v1/chat/completions`. The default address is `http://127.0.0.1:8000`; enter your server's address in Settings if it differs. Paraphrasely does not start or manage the server.
 
-Two examples, which this project has not tested: [Ollama](https://docs.ollama.com/api/openai-compatibility) listens on `http://127.0.0.1:11434` by default, and llama.cpp's [`llama-server`](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md) on `http://127.0.0.1:9931`. Both document `GET /v1/models` and a streaming `POST /v1/chat/completions` on the linked pages. Give the server a model to serve first; Settings then lists it under Model.
+Paraphrasely is developed and tested with [oMLX](https://github.com/jundot/omlx), a model server for Macs with Apple silicon. oMLX serves on port 8000 by default, so Paraphrasely's default address, `http://127.0.0.1:8000`, reaches it on the same Mac with nothing to change in Settings. Its README lists `GET /v1/models` and a streaming `POST /v1/chat/completions`.
+
+Two other examples, which this project has not tested: [Ollama](https://docs.ollama.com/api/openai-compatibility) listens on `http://127.0.0.1:11434` by default, and llama.cpp's [`llama-server`](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md) on `http://127.0.0.1:9931`. Both document `GET /v1/models` and a streaming `POST /v1/chat/completions` on the linked pages. Give the server a model to serve first; Settings then lists it under Model.
 
 ### Your first rewrite
 
