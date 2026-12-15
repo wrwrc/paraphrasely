@@ -9,9 +9,17 @@ cd "$ROOT"
 NAME="Paraphrasely"
 APP="$ROOT/build/$NAME.app"
 
-echo "==> Building $NAME (release)"
-swift build -c release --product "$NAME"
-BIN_DIR="$(swift build -c release --show-bin-path)"
+# PARAPHRASELY_UNIVERSAL=1 builds one binary for arm64 and x86_64 (the release workflow sets it).
+# Anything else builds for this Mac only.
+if [[ "${PARAPHRASELY_UNIVERSAL:-}" == "1" ]]; then
+  echo "==> Building $NAME (release, universal)"
+  swift build -c release --arch arm64 --arch x86_64 --product "$NAME"
+  BIN_DIR="$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path)"
+else
+  echo "==> Building $NAME (release)"
+  swift build -c release --product "$NAME"
+  BIN_DIR="$(swift build -c release --show-bin-path)"
+fi
 
 echo "==> Assembling $APP"
 rm -rf "$APP"

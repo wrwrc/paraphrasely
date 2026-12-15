@@ -1,0 +1,103 @@
+# Pushing a tag vX.Y.Z builds Paraphrasely on the runner, signs it ad hoc, and publishes
+# Paraphrasely-X.Y.Z.zip with its SHA-256 as the GitHub release for that tag. The tag must
+# match the version scripts/bundle.sh writes into the app, or the run fails before publishing.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  # Same toolchain as CI: Xcode 27.2 on the xcode-27 image.
+  DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+  TAG: ${{ github.ref_name }}
+
+jobs:
+  release:
+    name: Build and publish
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Show the toolchain
+        run: |
+          if [[ ! -d "$DEVELOPER_DIR" ]]; then
+            echo "::error::No Xcode at $DEVELOPER_DIR on this runner image."
+            exit 1
+          fi
+          xcodebuild -version
+          swift --version
+
+      - name: Test
+        run: scripts/test.sh
+
+      # Ad hoc: no certificate exists on the runner, and none is wanted (see
+      # .github/release-notes.md). Universal: arm64 and x86_64, since macOS 14 runs on Intel.
+      - name: Build the app
+        env:
+          CODESIGN_IDENTITY: "-"
+          PARAPHRASELY_UNIVERSAL: "1"
+        run: scripts/bundle.sh
+
+      - name: Check the app
+        run: |
+          set -euo pipefail
+          APP=build/Paraphrasely.app
+          VERSION="${TAG#v}"
+          BUILT="$(plutil -extract CFBundleShortVersionString raw "$APP/Contents/Info.plist")"
+          if [[ "$BUILT" != "$VERSION" ]]; then
+            echo "::error::Tag $TAG names version $VERSION, but the app says $BUILT. Set the version in scripts/bundle.sh, then tag that commit."
+            exit 1
+          fi
+          codesign -dv "$APP" 2>&1 | tee "$RUNNER_TEMP/codesign.txt"
+          grep -qx 'Signature=adhoc' "$RUNNER_TEMP/codesign.txt"
+          grep -qx 'TeamIdentifier=not set' "$RUNNER_TEMP/codesign.txt"
+          if grep -q '^Authority=' "$RUNNER_TEMP/codesign.txt"; then
+            echo "::error::The app is signed by an identity; the release must be ad hoc."
+            exit 1
+          fi
+          codesign --verify --deep --strict "$APP"
+          ARCHS="$(lipo -archs "$APP/Contents/MacOS/Paraphrasely")"
+          echo "Architectures: $ARCHS"
+          [[ " $ARCHS " == *" arm64 "* && " $ARCHS " == *" x86_64 "* ]]
+
+      - name: Pack
+        run: |
+          set -euo pipefail
+          VERSION="${TAG#v}"
+          ZIP="Paraphrasely-$VERSION.zip"
+          mkdir -p dist
+          ditto -c -k --keepParent build/Paraphrasely.app "dist/$ZIP"
+          (cd dist && shasum -a 256 "$ZIP" | tee "$ZIP.sha256")
+          # The zip must unpack to an app that still verifies.
+          UNPACKED="$RUNNER_TEMP/unpacked"
+          rm -rf "$UNPACKED"
+          ditto -x -k "dist/$ZIP" "$UNPACKED"
+          codesign --verify --deep --strict "$UNPACKED/Paraphrasely.app"
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          VERSION="${TAG#v}"
+          # The fixed part names the asset as Paraphrasely-<version>.zip; fill the version in.
+          sed "s/<version>/$VERSION/g" .github/release-notes.md >"$RUNNER_TEMP/notes.md"
+          gh release create "$TAG" \
+            "dist/Paraphrasely-$VERSION.zip" \
+            "dist/Paraphrasely-$VERSION.zip.sha256" \
+            --verify-tag \
+            --title "Paraphrasely $VERSION" \
+            --notes-file "$RUNNER_TEMP/notes.md" \
+            --generate-notes

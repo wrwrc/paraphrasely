@@ -1,0 +1,48 @@
+# Builds, lints and tests every push to main and every pull request: the first three checks
+# AGENTS.md lists.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Paraphrasely needs Xcode 27.2 or later (Swift 6.4). The xcode-27 image carries it at this
+  # path; its default Xcode is 27.1. Every script respects DEVELOPER_DIR.
+  DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+
+jobs:
+  check:
+    name: Build, lint and test
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Show the toolchain
+        run: |
+          if [[ ! -d "$DEVELOPER_DIR" ]]; then
+            echo "::error::No Xcode at $DEVELOPER_DIR on this runner image."
+            exit 1
+          fi
+          xcodebuild -version
+          swift --version
+
+      - name: Build
+        run: scripts/swift.sh build
+
+      - name: Lint
+        run: scripts/lint.sh
+
+      - name: Test
+        run: scripts/test.sh
