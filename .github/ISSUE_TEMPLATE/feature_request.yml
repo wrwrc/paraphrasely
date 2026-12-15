@@ -1,0 +1,26 @@
+name: Feature request
+description: Suggest a change or an addition.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Before you write, check the [Known limits](https://github.com/wrwrc/paraphrasely/blob/main/docs/GUIDE.md#known-limits) in the guide. Your idea may already be listed there.
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem it solves
+      description: What are you trying to do that you cannot do now, or that is harder than it should be?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you would like to happen
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Other ways you tried or thought of to solve the problem.

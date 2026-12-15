@@ -1,0 +1,78 @@
+name: Bug report
+description: Something in Paraphrasely does not work as expected.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues on this repository are public. Do not paste private text, such as emails, messages or documents. Reproduce the problem with made-up text and paste only that.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: Describe what you saw. Include any message the panel showed.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+      description: Describe what you thought would happen instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: List the steps, starting from selecting text in an app.
+      placeholder: |
+        1. Select the text "..." in ...
+        2. Press the shortcut
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: app-version
+    attributes:
+      label: App version or commit
+      description: The release you downloaded, or, if you built from source, the commit from `git log -1 --oneline`.
+  - type: input
+    id: macos-version
+    attributes:
+      label: macOS version
+      placeholder: "27.2"
+    validations:
+      required: true
+  - type: dropdown
+    id: mac
+    attributes:
+      label: The Mac
+      options:
+        - Apple silicon
+        - Intel
+  - type: dropdown
+    id: model-source
+    attributes:
+      label: Model source
+      description: The source chosen in Settings.
+      options:
+        - Apple Intelligence
+        - Local server
+  - type: input
+    id: server-model
+    attributes:
+      label: Server and model
+      description: If the source is Local server, which server program and which model.
+      placeholder: "Server name and version, model name"
+  - type: input
+    id: source-app
+    attributes:
+      label: The app the text was selected in
+      placeholder: "Safari, Notes, Slack, ..."
+  - type: dropdown
+    id: install
+    attributes:
+      label: How you got the app
+      options:
+        - Built from source
+        - Downloaded a release

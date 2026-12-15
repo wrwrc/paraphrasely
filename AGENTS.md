@@ -1,19 +1,19 @@
 # Paraphrasely
 
-A macOS menu-bar app: select text in any app, press a global shortcut, and a model server already running on the Mac, or Apple's on-device model, rewrites it in a floating panel; one click puts the rewrite back. `README.md` covers building, running, settings, signing and known limits: read it before changing behaviour a user can see, and change it in the same commit when that behaviour changes.
+A macOS menu-bar app: select text in any app, press a global shortcut, and a model server already running on the Mac, or Apple's on-device model, rewrites it in a floating panel; one click puts the rewrite back. `README.md` and `docs/GUIDE.md` describe the app to its users (building, running, settings, signing, known limits): read them before changing behaviour a user can see, and change them in the same commit when that behaviour changes. `CONTRIBUTING.md` holds the setup, checks and test instructions for contributors.
 
 ## Checking a change
 
 1. `scripts/swift.sh build` at the root: no warnings from this repository's code. Plain `swift build` under the Command Line Tools fails for lack of the SwiftUI macro plugin.
 2. `scripts/lint.sh`: exits 0. `scripts/lint.sh --fix` reformats in place; a finding it leaves behind needs a code change.
 3. `scripts/test.sh`: exits 0 and prints a non-zero test count for each of the four packages. Always go through this script: it checks each package's count and fails a run with no summary, which a green plain `swift test` does not. Under the Command Line Tools, plain `swift test` runs a package's tests but cannot build the root. To run a subset: `scripts/swift.sh test --package-path <package> --filter <name>`.
-4. A view changed: run `scripts/previews.sh`, then look at every PNG in `build/previews/`, light and dark. A new panel or settings state gets a fixture in `Sources/ParaphraselyPreviews` first.
+4. A view changed: run `scripts/previews.sh`, then look at every PNG in `build/previews/`, light and dark. A new panel or settings state gets a fixture in `Sources/ParaphraselyPreviews` first. The panel's look changed: also run `scripts/readme-images.sh`, so the README's pictures and demo stay true, and look at them.
 5. The icon changed: run `scripts/icon-previews.sh`, then look at every PNG in `build/icon-previews/`, every appearance.
 6. Behaviour that needs a live session (the hotkey firing, capture and replace in real apps, key handling in the panel): report it as unverified. The owner tries it.
 
 ## Property tests
 
-A rule that holds for any input is stated as a property, beside the example tests of the same code, and `scripts/test.sh` runs it on a fixed seed. `Packages/PropertyKit` holds the seeded generator, the input generators and the `forAll` runner; the README's section on running the tests has the seed and case-count variables.
+A rule that holds for any input is stated as a property, beside the example tests of the same code, and `scripts/test.sh` runs it on a fixed seed. `Packages/PropertyKit` holds the seeded generator, the input generators and the `forAll` runner; `CONTRIBUTING.md`'s section on property tests has the seed and case-count variables.
 
 - Inside `forAll`, assert with `try ensure(...)` and `try ensureEqual(...)`. `#expect` there records a failure with no seed and no input.
 - Generate a plain value that describes the scenario and build the fakes from it inside the body, so a failing input prints readably.
@@ -62,6 +62,8 @@ Requests to Apple's on-device model do not touch the owner's server. Unit tests 
 
 ## Building the app the owner runs
 
-`scripts/bundle.sh` produces `build/Paraphrasely.app`, signed with the first valid code-signing identity in the keychain. macOS ties the Accessibility grant to that signature, so keep signing with it: an ad hoc build (`CODESIGN_IDENTITY=-`) of the app the owner runs loses the grant. When signing fails, the README's section on the Apple Development certificate has the known cause.
+`scripts/bundle.sh` produces `build/Paraphrasely.app`, signed with the first valid code-signing identity in the keychain. macOS ties the Accessibility grant to that signature, so keep signing with it: an ad hoc build (`CODESIGN_IDENTITY=-`) of the app the owner runs loses the grant. When signing fails, `docs/GUIDE.md`'s section "Getting an Apple Development certificate" has the known cause.
 
 The app is built with Xcode 27.2's toolchain (Swift 6.4.2). The Command Line Tools stay the active developer directory but lack the SwiftUI macro plugin, so `scripts/toolchain.sh` picks Xcode for every script through `DEVELOPER_DIR` and respects one already set; `scripts/swift.sh` runs any other swift command the same way. Leave `xcode-select` as it is: it is a system setting, and an agent does not change those.
+
+The downloadable release is built by `.github/workflows/release.yml` on a tag push, signed ad hoc, on GitHub's runner. The version lives in `scripts/bundle.sh`. An agent builds no release locally.
